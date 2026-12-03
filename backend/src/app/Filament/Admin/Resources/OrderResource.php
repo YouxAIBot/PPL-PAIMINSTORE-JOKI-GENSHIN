@@ -7,11 +7,13 @@ use App\Enums\UserRole;
 use App\Filament\Admin\Resources\OrderResource\Pages;
 use App\Models\JokiPackage;
 use App\Models\Order;
+use App\Services\Audit\ActivityLogger;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 class OrderResource extends Resource
@@ -194,6 +196,32 @@ class OrderResource extends Resource
                         ->when($data['sampai'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))),
             ])
             ->actions([
+                Tables\Actions\Action::make('lihatKredensial')
+                    ->label('Lihat kredensial')
+                    ->icon('heroicon-o-eye')
+                    ->visible(fn (Order $record): bool => $record->gameAccount()->exists())
+                    ->modalHeading(fn (Order $record): string => 'Kredensial ' . $record->order_no)
+                    ->modalDescription('Akses kredensial akan dicatat di log audit.')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(function (Order $record) {
+                        $account = $record->gameAccount()->firstOrFail();
+                        $credentials = $account->credential_encrypted;
+                        app(ActivityLogger::class)->record(
+                            actorId: Auth::id(),
+                            action: 'order.credentials.viewed',
+                            entityType: 'order',
+                            entityId: (int) $record->getKey(),
+                            meta: ['order_no' => $record->order_no],
+                            ip: request()->ip(),
+                        );
+
+                        return view('filament.admin.orders.credentials', [
+                            'uid' => $account->uid,
+                            'server' => $account->server->value,
+                            'credentials' => is_array($credentials) ? $credentials : [],
+                        ]);
+                    }),
                 Tables\Actions\EditAction::make(),
             ])
             ->defaultSort('created_at', 'desc');

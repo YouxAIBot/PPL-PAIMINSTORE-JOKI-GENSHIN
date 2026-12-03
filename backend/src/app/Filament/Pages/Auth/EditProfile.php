@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Filament\Admin\Concerns\HasAdminShellLayout;
 use Carbon\Carbon;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -15,6 +16,8 @@ use Jenssegers\Agent\Agent;
 
 class EditProfile extends BaseEditProfile
 {
+    use HasAdminShellLayout;
+
     public static function getSessions(): array
     {
         if (config(key: 'session.driver') !== 'database') {

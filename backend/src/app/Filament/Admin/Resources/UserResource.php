@@ -12,7 +12,12 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use App\Services\Audit\ActivityLogger;
+use Filament\Tables\Actions\Action as TableAction;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 
 class UserResource extends Resource
 {
@@ -181,6 +186,67 @@ class UserResource extends Resource
                         ->all()),
             ])
             ->actions([
+                TableAction::make('blokir')
+                    ->label('Blokir')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (User $record): bool => $record->status === UserStatus::Active && $record->getKey() !== Auth::id())
+                    ->action(function (User $record): void {
+                        DB::transaction(function () use ($record): void {
+                            $record->update(['status' => UserStatus::Banned]);
+                            $record->tokens()->delete();
+                            app(ActivityLogger::class)->record(
+                                actorId: Auth::id(),
+                                action: 'user.blocked',
+                                entityType: 'user',
+                                entityId: (int) $record->getKey(),
+                                ip: request()->ip(),
+                            );
+                        });
+                    }),
+                TableAction::make('bukaBlokir')
+                    ->label('Buka blokir')
+                    ->icon('heroicon-o-lock-open')
+                    ->color('success')
+                    ->visible(fn (User $record): bool => $record->status === UserStatus::Banned)
+                    ->action(function (User $record): void {
+                        $record->update(['status' => UserStatus::Active]);
+                        app(ActivityLogger::class)->record(
+                            actorId: Auth::id(),
+                            action: 'user.unblocked',
+                            entityType: 'user',
+                            entityId: (int) $record->getKey(),
+                            ip: request()->ip(),
+                        );
+                    }),
+                TableAction::make('resetPassword')
+                    ->label('Reset password')
+                    ->icon('heroicon-o-key')
+                    ->color('warning')
+                    ->form([
+                        Forms\Components\TextInput::make('password')
+                            ->label('Password baru')
+                            ->password()
+                            ->required()
+                            ->rule(Password::default()),
+                        Forms\Components\TextInput::make('password_confirmation')
+                            ->label('Konfirmasi password baru')
+                            ->password()
+                            ->required()
+                            ->same('password'),
+                    ])
+                    ->action(function (User $record, array $data): void {
+                        $record->update(['password' => Hash::make($data['password'])]);
+                        $record->tokens()->delete();
+                        app(ActivityLogger::class)->record(
+                            actorId: Auth::id(),
+                            action: 'user.password.reset',
+                            entityType: 'user',
+                            entityId: (int) $record->getKey(),
+                            ip: request()->ip(),
+                        );
+                    }),
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),

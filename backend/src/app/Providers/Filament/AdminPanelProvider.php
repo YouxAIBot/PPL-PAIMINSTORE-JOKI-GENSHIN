@@ -7,13 +7,16 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationBuilder;
+use Filament\Navigation\NavigationItem;
 use Filament\Navigation\MenuItem;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -30,6 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->brandName('Paiminstore')
             ->spa()
             ->login()
             ->passwordReset()
@@ -40,11 +44,47 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Blue,
             ])
             ->maxContentWidth(MaxWidth::SevenExtraLarge)
-            ->sidebarCollapsibleOnDesktop()
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->items([
+                NavigationItem::make('Order & Prioritas Antrian')
+                    ->url(\App\Filament\Admin\Pages\Dashboard::getUrl())
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.dashboard'))
+                    ->sort(1),
+                NavigationItem::make('Katalog & Paket Joki')
+                    ->url(\App\Filament\Admin\Resources\JokiPackageResource::getUrl())
+                    ->icon('heroicon-o-squares-2x2')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.joki-packages.*'))
+                    ->sort(2),
+                NavigationItem::make('Verifikasi Transfer & Refund')
+                    ->url(\App\Filament\Admin\Resources\PaymentResource::getUrl())
+                    ->icon('heroicon-o-banknotes')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.payments.*'))
+                    ->sort(3),
+                NavigationItem::make('Inbox Chat Pelanggan')
+                    ->url(\App\Filament\Admin\Resources\ConversationResource::getUrl())
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.conversations.*'))
+                    ->sort(4),
+                NavigationItem::make('Laporan Keuangan Mingguan')
+                    ->url(\App\Filament\Admin\Pages\Report::getUrl())
+                    ->icon('heroicon-o-chart-bar')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.laporan-keuangan'))
+                    ->sort(5),
+                NavigationItem::make('Kelola Pengguna & Leaderboard')
+                    ->url(\App\Filament\Admin\Resources\UserResource::getUrl())
+                    ->icon('heroicon-o-users')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.users.*'))
+                    ->sort(6),
+                NavigationItem::make('Log Audit Kredensial')
+                    ->url(\App\Filament\Admin\Resources\ActivityLogResource::getUrl())
+                    ->icon('heroicon-o-shield-check')
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.activity-logs.*'))
+                    ->sort(7),
+            ]))
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
-            ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                \App\Filament\Admin\Pages\Dashboard::class,
+                \App\Filament\Admin\Pages\Report::class,
             ])
             ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\\Filament\\Admin\\Clusters')
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')
@@ -118,6 +158,10 @@ class AdminPanelProvider extends PanelProvider
                 config('filament-logger.activity_resource'),
             ])
             ->viteTheme('resources/css/filament/admin/theme.css')
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<link rel="stylesheet" href="/css/paimin-admin.css?v=3">',
+            )
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

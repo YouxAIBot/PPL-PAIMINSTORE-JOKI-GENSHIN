@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Filament\Admin\Resources\ConversationResource\RelationManagers;
 use App\Filament\Admin\Resources\ConversationResource\Pages;
 use App\Models\Conversation;
 use Filament\Forms;
@@ -25,6 +26,26 @@ class ConversationResource extends Resource
     protected static ?string $pluralModelLabel = 'Percakapan';
 
     protected static ?int $navigationSort = 1;
+
+    /** Badge jumlah pesan pengguna yang belum dibaca admin. */
+    public static function getNavigationBadge(): ?string
+    {
+        $count = (int) Conversation::query()->sum('admin_unread');
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\MessagesRelationManager::class,
+        ];
+    }
 
     /** Percakapan dibuat otomatis oleh sistem, bukan dari panel. */
     public static function canCreate(): bool
