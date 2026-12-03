@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/ui.dart';
 import '../data/notification_repository.dart';
 
 class NotificationsScreen extends ConsumerWidget {
@@ -44,14 +45,12 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(notificationsProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifikasi'),
-        actions: [
-          TextButton(
-            onPressed: () => _readAll(context, ref),
-            child: const Text('Tandai dibaca'),
-          ),
-        ],
+      appBar: PageHeader(
+        title: 'Notifikasi',
+        trailing: TextButton(
+          onPressed: () => _readAll(context, ref),
+          child: const Text('Tandai dibaca'),
+        ),
       ),
       body: AsyncView(
         value: items,

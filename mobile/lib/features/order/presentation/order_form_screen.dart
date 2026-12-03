@@ -4,13 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/validators.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/ui.dart';
+import '../../catalog/data/catalog_providers.dart';
+import '../../catalog/presentation/package_detail_screen.dart';
 import '../data/order_repository.dart';
 
 String? validateUid(String? v) =>
     (v == null || !RegExp(r'^\d{9,10}$').hasMatch(v.trim()))
         ? 'UID harus 9 atau 10 digit'
         : null;
+
+const serverLabels = {
+  'asia': 'Asia',
+  'america': 'America',
+  'europe': 'Europe',
+  'twhkmo': 'TW/HK/MO',
+};
 
 class OrderFormScreen extends ConsumerStatefulWidget {
   final int packageId;
@@ -21,13 +32,6 @@ class OrderFormScreen extends ConsumerStatefulWidget {
 }
 
 class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
-  static const servers = {
-    'asia': 'Asia',
-    'america': 'America',
-    'europe': 'Europe',
-    'twhkmo': 'TW, HK, MO',
-  };
-
   final _form = GlobalKey<FormState>();
   final _uid = TextEditingController();
   final _user = TextEditingController();
@@ -37,6 +41,7 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   String? _attachment;
   bool _agree = false;
   bool _loading = false;
+  bool _hidePass = true;
 
   @override
   void dispose() {
@@ -59,7 +64,7 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     if (!_agree) {
-      showSnack(context, 'Setujui syarat terlebih dahulu');
+      showSnack(context, 'Setujui disclaimer terlebih dahulu');
       return;
     }
     setState(() => _loading = true);
@@ -83,120 +88,201 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     }
   }
 
+  Widget _attachmentField() {
+    if (_attachment != null) {
+      return Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Image.file(
+              File(_attachment!),
+              height: 160,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: CircleIconButton(
+              icon: Icons.close,
+              size: 36,
+              onPressed: () => setState(() => _attachment = null),
+            ),
+          ),
+        ],
+      );
+    }
+    return GestureDetector(
+      onTap: _pickAttachment,
+      child: const DashedBox(
+        child: SizedBox(
+          height: 64,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '+ Lampiran Screenshot (Opsional)',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 15),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    String? required(String? v) =>
-        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null;
-
+    final pkg = ref.watch(packageProvider(widget.packageId)).asData?.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Form Pesanan')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _uid,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'UID Genshin'),
-                validator: validateUid,
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _server,
-                decoration: const InputDecoration(labelText: 'Server'),
-                items: servers.entries
-                    .map((e) =>
-                        DropdownMenuItem(value: e.key, child: Text(e.value)))
-                    .toList(),
-                onChanged: (v) => setState(() => _server = v!),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _user,
-                decoration: const InputDecoration(
-                    labelText: 'Email / Username HoYoverse'),
-                validator: required,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _pass,
-                obscureText: true,
-                decoration:
-                    const InputDecoration(labelText: 'Password HoYoverse'),
-                validator: required,
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Dienkripsi dan dihapus otomatis 7 hari setelah order selesai.',
-                style: TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _notes,
-                maxLines: 3,
-                decoration:
-                    const InputDecoration(labelText: 'Catatan (opsional)'),
-              ),
-              const SizedBox(height: 12),
-              if (_attachment != null)
-                Stack(
+      appBar: PageHeader(
+        title: 'Data Akun Game',
+        subtitle: pkg == null ? null : packageTitle(pkg),
+      ),
+      body: ActionLayout(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+          child: Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        File(_attachment!),
-                        height: 160,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const FieldLabel('UID Genshin'),
+                          TextFormField(
+                            controller: _uid,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(hintText: '8xxxxxxxx'),
+                            validator: validateUid,
+                          ),
+                        ],
                       ),
                     ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton.filledTonal(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() => _attachment = null),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const FieldLabel('Server'),
+                          DropdownButtonFormField<String>(
+                            initialValue: _server,
+                            isExpanded: true,
+                            icon: const SizedBox.shrink(),
+                            decoration: const InputDecoration(
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 18),
+                            ),
+                            items: serverLabels.entries
+                                .map((e) => DropdownMenuItem(
+                                      value: e.key,
+                                      child: Text(
+                                        e.value,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (v) => setState(() => _server = v!),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _pickAttachment,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: const Text('Tambah foto (opsional)'),
                 ),
-              const SizedBox(height: 4),
-              const Text(
-                'Contoh: tangkapan layar target atau kebutuhan khusus.',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _agree,
-                onChanged: (v) => setState(() => _agree = v ?? false),
-                title: const Text(
-                  'Saya paham risiko penggunaan jasa joki dan data akun saya benar.',
-                  style: TextStyle(fontSize: 13),
+                const SizedBox(height: 18),
+                const FieldLabel('Email / Username HoYoverse'),
+                TextFormField(
+                  controller: _user,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration:
+                      const InputDecoration(hintText: 'traveler@gmail.com'),
+                  validator: validateRequired,
                 ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _submit,
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Lanjut ke Pembayaran'),
-              ),
-            ],
+                const SizedBox(height: 18),
+                const FieldLabel('Password Akun Game'),
+                TextFormField(
+                  controller: _pass,
+                  obscureText: _hidePass,
+                  decoration: InputDecoration(
+                    hintText: 'Password HoYoverse',
+                    suffixIcon: IconButton(
+                      icon: Icon(_hidePass
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined),
+                      onPressed: () => setState(() => _hidePass = !_hidePass),
+                    ),
+                  ),
+                  validator: validateRequired,
+                ),
+                const SizedBox(height: 10),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'Dienkripsi dan dihapus otomatis 7 hari setelah order selesai',
+                    style: TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const FieldLabel('Catatan Tambahan'),
+                TextFormField(
+                  controller: _notes,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      hintText: 'Jangan pakai Fragile Resin'),
+                ),
+                const SizedBox(height: 20),
+                _attachmentField(),
+                const SizedBox(height: 20),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _agree = !_agree),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Checkbox(
+                          value: _agree,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          onChanged: (v) => setState(() => _agree = v ?? false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Saya menyetujui Disclaimer Risiko Akun dan ketentuan '
+                          'layanan joki Paiminstore.',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+        action: FilledButton(
+          onPressed: _loading ? null : _submit,
+          child: LoadingLabel(loading: _loading, text: 'Lanjut ke Pembayaran'),
         ),
       ),
     );

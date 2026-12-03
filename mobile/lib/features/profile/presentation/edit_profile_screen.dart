@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/validators.dart';
 import '../../../core/widgets/async_view.dart';
 import '../data/profile_repository.dart';
+import '../../../core/widgets/ui.dart';
 
 class EditProfileScreen extends ConsumerWidget {
   const EditProfileScreen({super.key});
@@ -12,7 +13,7 @@ class EditProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ubah Profil')),
+      appBar: const PageHeader(title: 'Ubah Profil'),
       body: AsyncView(
         value: profile,
         onRetry: () => ref.invalidate(profileProvider),

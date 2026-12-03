@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../order/data/order_repository.dart';
 import '../data/profile_repository.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -13,16 +15,16 @@ class ProfileScreen extends ConsumerWidget {
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar'),
         content: const Text('Yakin ingin keluar dari akun ini?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Keluar'),
           ),
         ],
@@ -33,77 +35,106 @@ class ProfileScreen extends ConsumerWidget {
     if (context.mounted) context.go('/auth');
   }
 
+  Widget _row(String title, {VoidCallback? onTap, Color? color}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 22),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: color ?? AppColors.text,
+                ),
+              ),
+            ),
+            if (color == null)
+              const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
+    final orderCount = ref.watch(ordersProvider).asData?.value.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
       bottomNavigationBar: const AppNavBar(selected: 3),
-      body: AsyncView(
-        value: profile,
-        onRetry: () => ref.invalidate(profileProvider),
-        builder: (p) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const SizedBox(height: 8),
-            Center(
-              child: CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.accentSoft,
-                child: Text(
-                  p.name.isEmpty ? '?' : p.name[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent,
-                  ),
+      body: SafeArea(
+        bottom: false,
+        child: AsyncView(
+          value: profile,
+          onRetry: () => ref.invalidate(profileProvider),
+          builder: (p) => ListView(
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    const AppLogo(size: 72),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.name,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            orderCount == null
+                                ? p.email
+                                : '${p.email} • $orderCount Order',
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                          if (!p.emailVerified)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Email belum diverifikasi',
+                                style: TextStyle(
+                                  color: AppColors.warning,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                p.name,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            Center(child: Text(p.email)),
-            if (!p.emailVerified)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Center(
-                  child: Text(
-                    'Email belum diverifikasi',
-                    style: TextStyle(color: AppColors.warning, fontSize: 12),
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  children: [
+                    _row('Ubah Profil', onTap: () => context.push('/profile/edit')),
+                    const Divider(),
+                    _row('Ganti Password',
+                        onTap: () => context.push('/profile/password')),
+                    const Divider(),
+                    _row('Keluar Akun',
+                        color: AppColors.danger,
+                        onTap: () => _logout(context, ref)),
+                    const Divider(),
+                  ],
                 ),
               ),
-            const SizedBox(height: 24),
-            const Divider(height: 1),
-            ListTile(
-              title: const Text('Ubah Profil'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/profile/edit'),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              title: const Text('Ganti Password'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/profile/password'),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              title: const Text(
-                'Keluar',
-                style: TextStyle(color: AppColors.danger),
-              ),
-              onTap: () => _logout(context, ref),
-            ),
-            const Divider(height: 1),
-          ],
+            ],
+          ),
         ),
       ),
     );

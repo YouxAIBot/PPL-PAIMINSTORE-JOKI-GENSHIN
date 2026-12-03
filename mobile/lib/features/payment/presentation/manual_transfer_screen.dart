@@ -8,6 +8,7 @@ import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/ui.dart';
 import '../../order/data/order_repository.dart';
 import '../data/payment_repository.dart';
 
@@ -79,12 +80,16 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
     final order = ref.watch(orderDetailProvider(widget.orderNo));
     final info = ref.watch(manualInfoProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Transfer Manual')),
+      appBar: PageHeader(
+        title: 'Transfer Manual',
+        subtitle: 'Order #${widget.orderNo}',
+      ),
       body: AsyncView(
         value: order,
         onRetry: () => ref.invalidate(orderDetailProvider(widget.orderNo)),
-        builder: (o) => ListView(
-          padding: const EdgeInsets.all(16),
+        builder: (o) => ActionLayout(
+          body: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
           children: [
             Text('#${o.orderNo}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -143,7 +148,7 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
             const SizedBox(height: 12),
             if (_proofPath != null)
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(24),
                 child: Image.file(
                   File(_proofPath!),
                   height: 220,
@@ -158,18 +163,12 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
                   ? 'Pilih foto bukti transfer'
                   : 'Ganti foto'),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: (_proofPath == null || _sending) ? null : _upload,
-              child: _sending
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Kirim Bukti Transfer'),
-            ),
           ],
+        ),
+          action: FilledButton(
+            onPressed: (_proofPath == null || _sending) ? null : _upload,
+            child: LoadingLabel(loading: _sending, text: 'Kirim Bukti Transfer'),
+          ),
         ),
       ),
     );

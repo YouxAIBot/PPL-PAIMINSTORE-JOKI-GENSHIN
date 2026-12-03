@@ -22,9 +22,14 @@ Semua jawaban order (`POST /orders`, `GET /orders`, `GET /orders/{no}`) mendapat
   "package": {"id": 5, "name": "Fontaine 100%"},
   "queue_position": null,
   "expires_at": "2026-12-04T09:00:00+07:00",
+  "created_at": "2026-12-03T09:00:00+07:00",
+  "uid": "819204512",
+  "server": "asia",
   "payment": {"method": "manual", "status": "pending"}
 }
 ```
+
+`uid` dan `server` diambil dari `order_game_accounts` dan dipakai di layar ringkasan pembayaran. Kredensial (username dan password game) tetap tidak boleh ikut. `created_at` dipakai untuk tanggal di daftar pesanan.
 
 | `payment.method` | `payment.status` | Arti di aplikasi |
 | --- | --- | --- |
@@ -48,11 +53,12 @@ Bentuk pesan:
   "sender": "user",
   "order_no": "PMS-2026-001",
   "attachment_url": "https://.../chat/abc.jpg",
-  "created_at": "2026-12-03T09:00:00+07:00"
+  "created_at": "2026-12-03T09:00:00+07:00",
+  "read_at": null
 }
 ```
 
-`sender` bernilai `user` jika `sender_id` milik pemilik percakapan, selain itu `admin`. `order_no` dan `attachment_url` boleh `null`.
+`sender` bernilai `user` jika `sender_id` milik pemilik percakapan, selain itu `admin`. `order_no` dan `attachment_url` boleh `null`. `read_at` pada pesan pengguna diisi saat admin membuka percakapan di panel, dan dipakai untuk tanda "Dibaca".
 
 | Metode | Path | Isi | Jawaban |
 | --- | --- | --- | --- |
@@ -63,7 +69,7 @@ Bentuk pesan:
 
 Saat pengguna mengirim pesan, naikkan `admin_unread` dan isi `last_message_at`. Saat admin membalas dari panel, naikkan `user_unread` dan buat notifikasi (bagian 3).
 
-Aplikasi memanggil `/chat/messages?after_id=` tiap 4 detik selama layar chat terbuka, dan `/chat/unread-count` tiap 30 detik untuk lencana. Kalau nanti memakai Laravel Reverb, cukup Mobile yang diganti, endpoint ini tetap dipakai untuk riwayat.
+Aplikasi memanggil `/chat/messages` (50 pesan terakhir) tiap 4 detik selama layar chat terbuka supaya tanda "Dibaca" ikut diperbarui, dan `/chat/unread-count` tiap 30 detik untuk lencana. Kalau nanti memakai Laravel Reverb, cukup Mobile yang diganti, endpoint ini tetap dipakai untuk riwayat.
 
 ## 3. Notifikasi dalam aplikasi
 

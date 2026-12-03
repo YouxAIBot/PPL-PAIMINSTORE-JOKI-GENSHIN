@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/ui.dart';
 import '../data/chat_repository.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -18,7 +20,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _items = <ChatMessage>[];
+  List<ChatMessage> _items = [];
   final _input = TextEditingController();
   final _scroll = ScrollController();
   Timer? _poll;
@@ -44,13 +46,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _merge(Iterable<ChatMessage> fresh) {
-    for (final m in fresh) {
-      if (!_items.any((x) => x.id == m.id)) _items.add(m);
-    }
-    _items.sort((a, b) => a.id.compareTo(b.id));
-  }
-
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -64,20 +59,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _fetching = true;
     final repo = ref.read(chatRepositoryProvider);
     try {
-      final fresh = await repo.messages(
-        afterId: _items.isEmpty ? null : _items.last.id,
-      );
+      final fresh = await repo.messages();
       if (!mounted) return;
+      fresh.sort((a, b) => a.id.compareTo(b.id));
+      final lastOld = _items.isEmpty ? 0 : _items.last.id;
+      final hasNew = fresh.isNotEmpty && fresh.last.id > lastOld;
+      final newFromAdmin = fresh.any((m) => m.fromAdmin && m.id > lastOld);
       final first = _loading;
-      if (fresh.isNotEmpty || first || _failed) {
-        setState(() {
-          _merge(fresh);
-          _loading = false;
-          _failed = false;
-        });
-        _scrollToEnd();
-      }
-      if (first || fresh.any((m) => m.fromAdmin)) {
+      setState(() {
+        _items = fresh;
+        _loading = false;
+        _failed = false;
+      });
+      if (hasNew) _scrollToEnd();
+      if (first || newFromAdmin) {
         await repo.markRead();
         if (mounted) ref.invalidate(chatUnreadProvider);
       }
@@ -105,7 +100,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           );
       if (!mounted) return;
       setState(() {
-        _merge([m]);
+        if (!_items.any((x) => x.id == m.id)) _items = [..._items, m];
         if (imagePath == null) _input.clear();
         _orderNo = null;
       });
@@ -150,7 +145,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
       itemCount: _items.length,
       itemBuilder: (_, i) => _Bubble(message: _items[i]),
     );
@@ -160,7 +155,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final standalone = widget.orderNo == null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Chat Admin')),
+      appBar: const PageHeader(
+        title: 'Admin Paiminstore',
+        subtitle: 'Satu percakapan untuk semua pesanan',
+      ),
       bottomNavigationBar: standalone ? const AppNavBar(selected: 2) : null,
       body: Column(
         children: [
@@ -169,10 +167,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Container(
               width: double.infinity,
               color: AppColors.accentSoft,
-              padding: const EdgeInsets.only(left: 16),
+              padding: const EdgeInsets.only(left: 20),
               child: Row(
                 children: [
-                  Expanded(child: Text('Tentang pesanan #$_orderNo')),
+                  Expanded(
+                    child: Text(
+                      'Tentang pesanan #${orderSingkat(_orderNo!)}',
+                      style: const TextStyle(
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () => setState(() => _orderNo = null),
@@ -180,16 +186,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ],
               ),
             ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+          Container(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: SafeArea(
+              top: false,
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.image_outlined),
+                  CircleIconButton(
+                    icon: Icons.add,
+                    size: 48,
                     onPressed: _sending ? null : _pickImage,
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _input,
@@ -197,20 +208,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Tulis pesan...',
-                        isDense: true,
+                        hintText: 'Tulis pesan ke admin...',
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    icon: _sending
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send),
+                  const SizedBox(width: 10),
+                  CircleIconButton(
+                    icon: Icons.send_rounded,
+                    size: 48,
+                    background: AppColors.accent,
+                    foreground: Colors.white,
                     onPressed: _sending ? null : () => _send(),
                   ),
                 ],
@@ -231,51 +240,63 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = !message.fromAdmin;
     final fg = mine ? Colors.white : AppColors.text;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.accent : Colors.white,
-          border: mine ? null : Border.all(color: AppColors.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (message.orderNo != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '#${message.orderNo}',
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            if (message.attachmentUrl != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: _Attachment(url: message.attachmentUrl!),
-                ),
-              ),
-            if (message.body.isNotEmpty)
-              Text(message.body, style: TextStyle(color: fg)),
-            const SizedBox(height: 2),
-            Text(
-              DateFormat('HH:mm').format(message.createdAt),
-              style: TextStyle(color: fg.withValues(alpha: 0.7), fontSize: 11),
+    final time = DateFormat('HH:mm').format(message.createdAt);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment:
+            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Container(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.72,
             ),
-          ],
-        ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: mine ? AppColors.accent : AppColors.surface,
+              border: mine ? null : Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (message.orderNo != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '#${orderSingkat(message.orderNo!)}',
+                      style: TextStyle(
+                        color: fg.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                if (message.attachmentUrl != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: _Attachment(url: message.attachmentUrl!),
+                    ),
+                  ),
+                if (message.body.isNotEmpty)
+                  Text(
+                    message.body,
+                    style: TextStyle(color: fg, fontSize: 15, height: 1.4),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              mine && message.readAt != null ? '$time • Dibaca' : time,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
       ),
     );
   }

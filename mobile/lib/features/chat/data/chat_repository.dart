@@ -11,6 +11,7 @@ class ChatMessage {
   final bool fromAdmin;
   final String? orderNo;
   final DateTime createdAt;
+  final DateTime? readAt;
 
   const ChatMessage({
     required this.id,
@@ -19,6 +20,7 @@ class ChatMessage {
     required this.createdAt,
     this.attachmentUrl,
     this.orderNo,
+    this.readAt,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -28,6 +30,19 @@ class ChatMessage {
         fromAdmin: j['sender'] == 'admin',
         orderNo: j['order_no'],
         createdAt: DateTime.parse(j['created_at']).toLocal(),
+        readAt: j['read_at'] == null
+            ? null
+            : DateTime.parse(j['read_at']).toLocal(),
+      );
+
+  ChatMessage markedRead(DateTime at) => ChatMessage(
+        id: id,
+        body: body,
+        fromAdmin: fromAdmin,
+        createdAt: createdAt,
+        attachmentUrl: attachmentUrl,
+        orderNo: orderNo,
+        readAt: readAt ?? at,
       );
 }
 
@@ -79,6 +94,10 @@ class FakeChatRepository implements ChatRepository {
     );
     _items.add(m);
     Future.delayed(replyDelay, () {
+      final now = DateTime.now();
+      for (var i = 0; i < _items.length; i++) {
+        if (!_items[i].fromAdmin) _items[i] = _items[i].markedRead(now);
+      }
       _items.add(ChatMessage(
         id: ++_seq,
         body: 'Terima kasih, pesan Anda sudah kami terima. Admin akan segera membalas.',

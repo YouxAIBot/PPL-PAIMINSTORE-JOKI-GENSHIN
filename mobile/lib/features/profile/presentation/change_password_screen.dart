@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators.dart';
 import '../data/profile_repository.dart';
+import '../../../core/widgets/ui.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -53,7 +54,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ganti Password')),
+      appBar: const PageHeader(title: 'Ganti Password'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(

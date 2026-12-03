@@ -12,9 +12,24 @@ abstract class CatalogRepository {
 
 class FakeCatalogRepository implements CatalogRepository {
   static const _cats = [
-    Category(id: 1, name: 'Joki Explore Map', slug: 'joki-explore-map'),
-    Category(id: 2, name: 'Joki Satuan', slug: 'joki-satuan'),
-    Category(id: 3, name: 'Joki Quest', slug: 'joki-quest'),
+    Category(
+      id: 1,
+      name: 'Joki Explore Map',
+      slug: 'joki-explore-map',
+      description: 'Mondstadt hingga Snezhnaya (8 Wilayah)',
+    ),
+    Category(
+      id: 2,
+      name: 'Joki Satuan',
+      slug: 'joki-satuan',
+      description: 'Oculus, Teleport, Spiral Abyss, Imaginarium',
+    ),
+    Category(
+      id: 3,
+      name: 'Joki Quest',
+      slug: 'joki-quest',
+      description: 'Quest Archon, Story Character, Hangout',
+    ),
   ];
 
   static const _pkgs = {

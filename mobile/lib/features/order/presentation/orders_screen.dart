@@ -5,52 +5,110 @@ import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/ui.dart';
 import '../data/order_repository.dart';
 import '../data/order_status.dart';
 
-class OrdersScreen extends ConsumerWidget {
+class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends ConsumerState<OrdersScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final orders = ref.watch(ordersProvider);
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Pesanan'),
-          bottom: const TabBar(tabs: [
-            Tab(text: 'Semua'),
-            Tab(text: 'Menunggu'),
-            Tab(text: 'Dikerjakan'),
-            Tab(text: 'Selesai'),
-          ]),
-        ),
-        bottomNavigationBar: const AppNavBar(selected: 1),
-        body: AsyncView(
-          value: orders,
-          onRetry: () => ref.invalidate(ordersProvider),
-          builder: (all) => TabBarView(
-            children: List.generate(4, (tab) {
-              final items =
-                  all.where((o) => matchesTab(tab, o.status)).toList();
-              if (items.isEmpty) {
-                return const Center(child: Text('Belum ada pesanan'));
-              }
-              return RefreshIndicator(
-                onRefresh: () async => ref.invalidate(ordersProvider),
-                child: ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _OrderTile(order: items[i]),
-                ),
-              );
-            }),
-          ),
+    return Scaffold(
+      bottomNavigationBar: const AppNavBar(selected: 1),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 28, 24, 16),
+              child: Text(
+                'Pesanan Saya',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              ),
+            ),
+            ChipTabs(
+              labels: const ['Semua', 'Menunggu', 'Dikerjakan', 'Selesai'],
+              index: _tab,
+              onChanged: (i) => setState(() => _tab = i),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: AsyncView(
+                value: orders,
+                onRetry: () => ref.invalidate(ordersProvider),
+                builder: (all) {
+                  final items =
+                      all.where((o) => matchesTab(_tab, o.status)).toList();
+                  return RefreshIndicator(
+                    onRefresh: () async => ref.invalidate(ordersProvider),
+                    child: items.isEmpty
+                        ? ListView(
+                            children: const [
+                              SizedBox(height: 120),
+                              Center(child: Text('Belum ada pesanan')),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) => const Divider(),
+                            itemBuilder: (_, i) => _OrderTile(order: items[i]),
+                          ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+BadgeTone toneOf(Order o) {
+  if (o.status == 'cancelled' || o.proofRejected) return BadgeTone.danger;
+  if (o.status == 'completed') return BadgeTone.dark;
+  if (o.status == 'in_progress') return BadgeTone.accent;
+  if (o.awaitingVerification) return BadgeTone.warning;
+  return BadgeTone.muted;
+}
+
+String shortStatus(Order o) {
+  if (o.refunded) return 'Refund';
+  if (o.awaitingVerification) return 'Verifikasi';
+  return switch (o.status) {
+    'pending_payment' || 'queued' => 'Menunggu',
+    'in_progress' => 'Dikerjakan',
+    'completed' => 'Selesai',
+    'cancelled' => 'Dibatalkan',
+    _ => o.status,
+  };
+}
+
+String orderNote(Order o) {
+  if (o.refunded) return 'Dana dikembalikan';
+  if (o.awaitingVerification) return 'Menunggu verifikasi';
+  if (o.proofRejected) return 'Bukti ditolak';
+  return switch (o.status) {
+    'pending_payment' => 'Menunggu Bayar',
+    'queued' => o.queuePosition == null
+        ? 'Dalam antrian'
+        : 'Antrian #${o.queuePosition.toString().padLeft(2, '0')}',
+    'in_progress' => 'Sedang dikerjakan',
+    'completed' => 'Invoice PDF',
+    'cancelled' => 'Dibatalkan',
+    _ => labelOf(o.status),
+  };
 }
 
 class _OrderTile extends StatelessWidget {
@@ -59,29 +117,47 @@ class _OrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bad = order.status == 'cancelled' || order.proofRejected;
-    final pay = order.status == 'pending_payment';
-    return ListTile(
-      title: Text('#${order.orderNo}'),
-      subtitle: Text(order.packageName),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(rupiah(order.total),
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          Text(
-            displayStatus(order),
-            style: TextStyle(
-              fontSize: 12,
-              color: bad ? AppColors.danger : AppColors.textMuted,
+    final o = order;
+    final head = [
+      '#${orderSingkat(o.orderNo)}',
+      if (o.createdAt != null) tanggalSingkat(o.createdAt!),
+    ].join(' • ');
+    return InkWell(
+      onTap: () => context.push(o.status == 'pending_payment'
+          ? '/orders/${o.orderNo}/pay'
+          : '/orders/${o.orderNo}/wait'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(head,
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(
+                    o.packageName,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${rupiah(o.total)} • ${orderNote(o)}',
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            StatusBadge(shortStatus(o), tone: toneOf(o)),
+          ],
+        ),
       ),
-      onTap: () => context.push(pay
-          ? '/orders/${order.orderNo}/pay'
-          : '/orders/${order.orderNo}/wait'),
     );
   }
 }

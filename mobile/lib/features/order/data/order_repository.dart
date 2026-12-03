@@ -13,6 +13,9 @@ class Order {
   final DateTime? expiresAt;
   final String? paymentMethod;
   final String? paymentStatus;
+  final String? uid;
+  final String? server;
+  final DateTime? createdAt;
 
   const Order({
     required this.orderNo,
@@ -23,6 +26,9 @@ class Order {
     this.expiresAt,
     this.paymentMethod,
     this.paymentStatus,
+    this.uid,
+    this.server,
+    this.createdAt,
   });
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -36,6 +42,11 @@ class Order {
             : DateTime.parse(j['expires_at']).toLocal(),
         paymentMethod: j['payment']?['method'],
         paymentStatus: j['payment']?['status'],
+        uid: j['uid'],
+        server: j['server'],
+        createdAt: j['created_at'] == null
+            ? null
+            : DateTime.parse(j['created_at']).toLocal(),
       );
 
   bool get awaitingVerification =>
@@ -69,6 +80,9 @@ class Order {
         expiresAt: expiresAt,
         paymentMethod: paymentMethod ?? this.paymentMethod,
         paymentStatus: paymentStatus ?? this.paymentStatus,
+        uid: uid,
+        server: server,
+        createdAt: createdAt,
       );
 }
 
@@ -138,6 +152,9 @@ class FakeOrderRepository implements OrderRepository {
       packageName: pkg.name,
       total: pkg.price,
       expiresAt: DateTime.now().add(const Duration(hours: 24)),
+      uid: uid,
+      server: server,
+      createdAt: DateTime.now(),
     );
     _orders.insert(0, order);
     return order;
