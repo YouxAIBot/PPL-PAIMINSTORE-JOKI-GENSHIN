@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_repository.dart';
@@ -6,9 +5,12 @@ import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/catalog/presentation/home_screen.dart';
 import '../../features/catalog/presentation/package_detail_screen.dart';
 import '../../features/catalog/presentation/package_list_screen.dart';
+import '../../features/chat/presentation/chat_screen.dart';
+import '../../features/notification/presentation/notifications_screen.dart';
 import '../../features/order/presentation/order_form_screen.dart';
 import '../../features/order/presentation/order_wait_screen.dart';
 import '../../features/order/presentation/orders_screen.dart';
+import '../../features/payment/presentation/manual_transfer_screen.dart';
 import '../../features/payment/presentation/payment_summary_screen.dart';
 import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
@@ -47,7 +49,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) =>
             PaymentSummaryScreen(orderNo: s.pathParameters['no']!),
       ),
+      GoRoute(
+        path: '/orders/:no/manual',
+        builder: (_, s) =>
+            ManualTransferScreen(orderNo: s.pathParameters['no']!),
+      ),
       GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen()),
+      GoRoute(
+        path: '/chat',
+        builder: (_, s) => ChatScreen(orderNo: s.uri.queryParameters['order']),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsScreen(),
+      ),
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(path: '/profile/edit', builder: (_, _) => const EditProfileScreen()),
       GoRoute(

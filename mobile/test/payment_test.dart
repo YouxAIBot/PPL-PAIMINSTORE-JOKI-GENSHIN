@@ -14,6 +14,16 @@ class _SeqRepo implements PaymentRepository {
 
   @override
   Future<String> status(String orderNo) async => seq[i++ % seq.length];
+
+  @override
+  Future<ManualInfo> manualInfo() async => const ManualInfo(
+        bankName: 'BCA',
+        accountNumber: '1',
+        accountName: 'X',
+      );
+
+  @override
+  Future<void> uploadManualProof(String orderNo, String imagePath) async {}
 }
 
 void main() {

@@ -1,0 +1,131 @@
+# Kontrak API Iterasi 2 (dipakai aplikasi Mobile)
+
+Dokumen ini daftar endpoint yang dipanggil aplikasi Mobile untuk fitur Iterasi 2. Kode Mobile sudah mengikuti kontrak ini, jadi Backend cukup membuat endpoint dengan bentuk yang sama.
+
+Aturan umum sama dengan Iterasi 1:
+
+- Prefix `/api/v1`, semua endpoint di bawah butuh token Bearer (grup `auth:sanctum` dan `not.banned`).
+- Jawaban dibungkus `{"data": ...}`. Validasi gagal: 422 dengan `message` dan `errors` berbahasa Indonesia.
+- Waktu dalam ISO 8601 (contoh `2026-12-03T09:00:00+07:00`). Uang integer rupiah.
+- Pengguna hanya boleh mengakses data miliknya. Data orang lain dijawab 404.
+- File diunggah sebagai `multipart/form-data`. Gambar: `image`, maksimal 5 MB.
+
+## 1. Tambahan di data Order
+
+Semua jawaban order (`POST /orders`, `GET /orders`, `GET /orders/{no}`) mendapat objek `payment` dari pembayaran terakhir order itu, atau `null` jika belum ada:
+
+```json
+{
+  "order_no": "PMS-2026-001",
+  "status": "pending_payment",
+  "total_amount": 175000,
+  "package": {"id": 5, "name": "Fontaine 100%"},
+  "queue_position": null,
+  "expires_at": "2026-12-04T09:00:00+07:00",
+  "payment": {"method": "manual", "status": "pending"}
+}
+```
+
+| `payment.method` | `payment.status` | Arti di aplikasi |
+| --- | --- | --- |
+| `manual` | `pending` | Menunggu verifikasi admin |
+| `manual` | `failed` | Bukti ditolak, pengguna bisa unggah ulang atau bayar online |
+| `gateway` atau `manual` | `paid` | Lunas, tombol invoice muncul |
+| `gateway` atau `manual` | `refunded` | Dana dikembalikan |
+
+`POST /orders` sekarang menerima field opsional `attachment` (gambar). Simpan ke `order_game_accounts.attachment_url`.
+
+## 2. Chat pengguna dan admin
+
+Satu pengguna punya satu percakapan (`conversations.user_id` unik). Buat percakapan otomatis saat pertama kali dibutuhkan.
+
+Bentuk pesan:
+
+```json
+{
+  "id": 12,
+  "body": "Halo admin",
+  "sender": "user",
+  "order_no": "PMS-2026-001",
+  "attachment_url": "https://.../chat/abc.jpg",
+  "created_at": "2026-12-03T09:00:00+07:00"
+}
+```
+
+`sender` bernilai `user` jika `sender_id` milik pemilik percakapan, selain itu `admin`. `order_no` dan `attachment_url` boleh `null`.
+
+| Metode | Path | Isi | Jawaban |
+| --- | --- | --- | --- |
+| GET | `/chat/messages` | query opsional `after_id` | `{"data": [pesan, ...]}` urut `id` naik. Tanpa `after_id`: 50 pesan terakhir. Dengan `after_id`: hanya pesan yang `id`-nya lebih besar |
+| POST | `/chat/messages` | multipart: `body` (opsional, maks 2000), `attachment` (gambar, opsional), `order_no` (opsional, harus order milik pengguna) | 201 `{"data": pesan}`. Tolak 422 jika `body` dan `attachment` dua-duanya kosong. Kolom `messages.body` wajib, jadi simpan string kosong jika hanya gambar |
+| POST | `/chat/read` | - | Tandai semua pesan admin dibaca (`read_at`), `conversations.user_unread = 0` |
+| GET | `/chat/unread-count` | - | `{"data": {"count": 3}}` |
+
+Saat pengguna mengirim pesan, naikkan `admin_unread` dan isi `last_message_at`. Saat admin membalas dari panel, naikkan `user_unread` dan buat notifikasi (bagian 3).
+
+Aplikasi memanggil `/chat/messages?after_id=` tiap 4 detik selama layar chat terbuka, dan `/chat/unread-count` tiap 30 detik untuk lencana. Kalau nanti memakai Laravel Reverb, cukup Mobile yang diganti, endpoint ini tetap dipakai untuk riwayat.
+
+## 3. Notifikasi dalam aplikasi
+
+Pakai notifikasi database Laravel (tabel `notifications`). Isi kolom `data` minimal `title`, `body`, dan `order_no` (boleh `null`).
+
+Bentuk notifikasi:
+
+```json
+{
+  "id": "9b1c...uuid",
+  "title": "Pembayaran diterima",
+  "body": "Pesanan #PMS-2026-001 sudah masuk antrean.",
+  "order_no": "PMS-2026-001",
+  "read_at": null,
+  "created_at": "2026-12-03T09:00:00+07:00"
+}
+```
+
+| Metode | Path | Jawaban |
+| --- | --- | --- |
+| GET | `/notifications` | `{"data": [notifikasi, ...]}` terbaru dulu, maksimal 50 |
+| POST | `/notifications/{id}/read` | 200 |
+| POST | `/notifications/read-all` | 200 |
+| GET | `/notifications/unread-count` | `{"data": {"count": 2}}` |
+
+Kapan membuat notifikasi: pembayaran lunas, bukti transfer disetujui atau ditolak, order mulai dikerjakan, order selesai, refund diproses, dan admin membalas chat.
+
+## 4. Transfer manual
+
+| Metode | Path | Isi | Jawaban |
+| --- | --- | --- | --- |
+| GET | `/payments/manual-info` | - | `{"data": {"bank_name": "BCA", "account_number": "1234567890", "account_name": "Paiminstore"}}`. Ambil dari `.env` atau pengaturan, jangan tulis tetap di kode |
+| POST | `/orders/{no}/payments/manual` | multipart: `proof` (gambar, wajib) | 201 `{"data": {"status": "pending"}}` |
+
+Aturan `POST /orders/{no}/payments/manual`:
+
+- Hanya untuk order `pending_payment` milik pengguna. Selain itu 422.
+- Tolak 422 jika sudah ada pembayaran manual `pending` untuk order itu.
+- Simpan baris `payments`: `method = manual`, `status = pending`, `amount = total_amount`, `proof_url` = lokasi file. `gateway_ref` unik dan wajib, isi misalnya `MANUAL-{order_no}-{timestamp}`.
+- Admin menyetujui dari panel: pembayaran `paid`, `verified_by` diisi, order menjadi `queued` dengan `paid_at`. Admin menolak: pembayaran `failed`. Keduanya membuat notifikasi.
+
+## 5. Refund
+
+Tidak ada endpoint baru untuk Mobile. Setelah admin memproses refund di panel, pembayaran berstatus `refunded` dan order `cancelled`. Mobile membacanya lewat objek `payment` di data order.
+
+## 6. Invoice
+
+| Metode | Path | Jawaban |
+| --- | --- | --- |
+| GET | `/orders/{no}/invoice-link` | `{"data": {"url": "https://.../invoices/PMS-2026-001?expires=...&signature=..."}}` |
+
+- Hanya untuk order milik pengguna yang pembayarannya `paid` (atau status `queued`, `in_progress`, `completed`). Selain itu 422.
+- `url` adalah signed URL sementara (misalnya 15 menit) yang menghasilkan PDF tanpa token Bearer, karena aplikasi membukanya di browser HP. Buat dengan `URL::temporarySignedRoute` dan rute web yang memakai middleware `signed`.
+- Isi PDF: nomor order, tanggal bayar, nama pengguna, paket, metode bayar, total. Panel admin sudah memakai paket PDF, pakai paket yang sama.
+
+## 7. Notifikasi push (belum)
+
+Notifikasi push lewat Firebase Cloud Messaging butuh proyek Firebase milik tim. Setelah proyek ada, Mobile akan mengirim token perangkat ke:
+
+| Metode | Path | Isi |
+| --- | --- | --- |
+| POST | `/me/device-tokens` | `token`, `platform` (`android`) |
+| DELETE | `/me/device-tokens/{token}` | saat logout |
+
+Tabel `device_tokens` sudah ada. Notifikasi di bagian 3 nanti dikirim juga sebagai push ke token milik pengguna.

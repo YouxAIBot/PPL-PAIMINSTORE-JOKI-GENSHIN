@@ -11,6 +11,8 @@ class Order {
   final int total;
   final int? queuePosition;
   final DateTime? expiresAt;
+  final String? paymentMethod;
+  final String? paymentStatus;
 
   const Order({
     required this.orderNo,
@@ -19,6 +21,8 @@ class Order {
     required this.total,
     this.queuePosition,
     this.expiresAt,
+    this.paymentMethod,
+    this.paymentStatus,
   });
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -30,15 +34,41 @@ class Order {
         expiresAt: j['expires_at'] == null
             ? null
             : DateTime.parse(j['expires_at']).toLocal(),
+        paymentMethod: j['payment']?['method'],
+        paymentStatus: j['payment']?['status'],
       );
 
-  Order copyWith({String? status, int? queuePosition}) => Order(
+  bool get awaitingVerification =>
+      status == 'pending_payment' &&
+      paymentMethod == 'manual' &&
+      paymentStatus == 'pending';
+
+  bool get proofRejected =>
+      status == 'pending_payment' &&
+      paymentMethod == 'manual' &&
+      paymentStatus == 'failed';
+
+  bool get refunded => paymentStatus == 'refunded';
+
+  bool get hasInvoice =>
+      paymentStatus == 'paid' ||
+      const ['queued', 'in_progress', 'completed'].contains(status);
+
+  Order copyWith({
+    String? status,
+    int? queuePosition,
+    String? paymentMethod,
+    String? paymentStatus,
+  }) =>
+      Order(
         orderNo: orderNo,
         status: status ?? this.status,
         packageName: packageName,
         total: total,
         queuePosition: queuePosition ?? this.queuePosition,
         expiresAt: expiresAt,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        paymentStatus: paymentStatus ?? this.paymentStatus,
       );
 }
 
@@ -74,10 +104,12 @@ abstract class OrderRepository {
     required String username,
     required String password,
     String? notes,
+    String? attachmentPath,
   });
   Future<List<Order>> list({String? status});
   Future<Order> detail(String orderNo);
   Future<QueueInfo> queue(String orderNo);
+  Future<String> invoiceLink(String orderNo);
 }
 
 class FakeOrderRepository implements OrderRepository {
@@ -94,6 +126,7 @@ class FakeOrderRepository implements OrderRepository {
     required String username,
     required String password,
     String? notes,
+    String? attachmentPath,
   }) async {
     await Future.delayed(const Duration(milliseconds: 600));
     final pkg = await catalog.package(packageId);
@@ -137,11 +170,28 @@ class FakeOrderRepository implements OrderRepository {
     );
   }
 
+  @override
+  Future<String> invoiceLink(String orderNo) async {
+    throw Exception('Invoice tersedia setelah aplikasi tersambung ke server');
+  }
+
   Future<void> markPaid(String orderNo) async {
     final i = _orders.indexWhere((o) => o.orderNo == orderNo);
     if (i < 0 || _orders[i].status != 'pending_payment') return;
     final queued = _orders.where((o) => o.status == 'queued').length;
-    _orders[i] = _orders[i].copyWith(status: 'queued', queuePosition: queued + 1);
+    _orders[i] = _orders[i].copyWith(
+      status: 'queued',
+      queuePosition: queued + 1,
+      paymentMethod: _orders[i].paymentMethod ?? 'gateway',
+      paymentStatus: 'paid',
+    );
+  }
+
+  void setPayment(String orderNo, String method, String status) {
+    final i = _orders.indexWhere((o) => o.orderNo == orderNo);
+    if (i < 0) return;
+    _orders[i] =
+        _orders[i].copyWith(paymentMethod: method, paymentStatus: status);
   }
 }
 
@@ -157,6 +207,7 @@ class ApiOrderRepository implements OrderRepository {
     required String username,
     required String password,
     String? notes,
+    String? attachmentPath,
   }) =>
       guard(() async {
         final form = FormData.fromMap({
@@ -167,6 +218,8 @@ class ApiOrderRepository implements OrderRepository {
           'game_password': password,
           'accept_disclaimer': '1',
           if (notes != null) 'notes': notes,
+          if (attachmentPath != null)
+            'attachment': await MultipartFile.fromFile(attachmentPath),
         });
         final r = await dio.post('/orders', data: form);
         return Order.fromJson(r.data['data']);
@@ -189,6 +242,12 @@ class ApiOrderRepository implements OrderRepository {
   Future<QueueInfo> queue(String orderNo) => guard(() async {
         final r = await dio.get('/orders/$orderNo/queue');
         return QueueInfo.fromJson(r.data['data']);
+      });
+
+  @override
+  Future<String> invoiceLink(String orderNo) => guard(() async {
+        final r = await dio.get('/orders/$orderNo/invoice-link');
+        return r.data['data']['url'] as String;
       });
 }
 

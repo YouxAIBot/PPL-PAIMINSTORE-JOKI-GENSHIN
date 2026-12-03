@@ -24,7 +24,8 @@ String apiErrorMessage(Object e) {
 Future<T> guard<T>(Future<T> Function() action) async {
   try {
     return await action();
-  } on DioException catch (e) {
+  } 
+  on DioException catch (e) {
     throw Exception(apiErrorMessage(e));
   }
 }

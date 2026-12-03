@@ -59,7 +59,8 @@ class _OrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cancelled = order.status == 'cancelled';
+    final bad = order.status == 'cancelled' || order.proofRejected;
+    final pay = order.status == 'pending_payment';
     return ListTile(
       title: Text('#${order.orderNo}'),
       subtitle: Text(order.packageName),
@@ -70,20 +71,17 @@ class _OrderTile extends StatelessWidget {
           Text(rupiah(order.total),
               style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(
-            labelOf(order.status),
+            displayStatus(order),
             style: TextStyle(
               fontSize: 12,
-              color: cancelled ? AppColors.danger : AppColors.textMuted,
+              color: bad ? AppColors.danger : AppColors.textMuted,
             ),
           ),
         ],
       ),
-      onTap: () {
-        if (cancelled) return;
-        context.push(order.status == 'pending_payment'
-            ? '/orders/${order.orderNo}/pay'
-            : '/orders/${order.orderNo}/wait');
-      },
+      onTap: () => context.push(pay
+          ? '/orders/${order.orderNo}/pay'
+          : '/orders/${order.orderNo}/wait'),
     );
   }
 }

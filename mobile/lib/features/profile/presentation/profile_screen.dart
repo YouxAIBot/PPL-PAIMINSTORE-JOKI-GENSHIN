@@ -38,7 +38,7 @@ class ProfileScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
-      bottomNavigationBar: const AppNavBar(selected: 2),
+      bottomNavigationBar: const AppNavBar(selected: 3),
       body: AsyncView(
         value: profile,
         onRetry: () => ref.invalidate(profileProvider),

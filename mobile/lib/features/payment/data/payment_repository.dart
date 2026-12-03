@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../notification/data/notification_repository.dart';
 import '../../order/data/order_repository.dart';
 
 class GatewayLink {
@@ -12,17 +13,40 @@ class GatewayLink {
       GatewayLink(j['redirect_url']);
 }
 
+class ManualInfo {
+  final String bankName;
+  final String accountNumber;
+  final String accountName;
+
+  const ManualInfo({
+    required this.bankName,
+    required this.accountNumber,
+    required this.accountName,
+  });
+
+  factory ManualInfo.fromJson(Map<String, dynamic> j) => ManualInfo(
+        bankName: j['bank_name'],
+        accountNumber: j['account_number'],
+        accountName: j['account_name'],
+      );
+}
+
 abstract class PaymentRepository {
   Future<GatewayLink> createGateway(String orderNo);
 
   Future<String> status(String orderNo);
+
+  Future<ManualInfo> manualInfo();
+
+  Future<void> uploadManualProof(String orderNo, String imagePath);
 }
 
 class FakePaymentRepository implements PaymentRepository {
   final FakeOrderRepository orders;
+  final FakeNotificationRepository? notifications;
   final _started = <String>{};
 
-  FakePaymentRepository(this.orders);
+  FakePaymentRepository(this.orders, {this.notifications});
 
   @override
   Future<GatewayLink> createGateway(String orderNo) async {
@@ -35,8 +59,37 @@ class FakePaymentRepository implements PaymentRepository {
   Future<String> status(String orderNo) async {
     await Future.delayed(const Duration(milliseconds: 300));
     if (!_started.contains(orderNo)) return 'pending';
+    final before = await orders.detail(orderNo);
     await orders.markPaid(orderNo);
+    if (before.status == 'pending_payment') {
+      notifications?.add(
+        'Pembayaran diterima',
+        'Pesanan #$orderNo sudah masuk antrean.',
+        orderNo,
+      );
+    }
     return 'paid';
+  }
+
+  @override
+  Future<ManualInfo> manualInfo() async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    return const ManualInfo(
+      bankName: 'BCA',
+      accountNumber: '1234567890',
+      accountName: 'Paiminstore',
+    );
+  }
+
+  @override
+  Future<void> uploadManualProof(String orderNo, String imagePath) async {
+    await Future.delayed(const Duration(milliseconds: 600));
+    orders.setPayment(orderNo, 'manual', 'pending');
+    notifications?.add(
+      'Bukti transfer terkirim',
+      'Bukti untuk pesanan #$orderNo sedang diverifikasi admin.',
+      orderNo,
+    );
   }
 }
 
@@ -55,13 +108,37 @@ class ApiPaymentRepository implements PaymentRepository {
         final r = await dio.get('/orders/$orderNo/payment');
         return r.data['data']['status'] as String;
       });
+
+  @override
+  Future<ManualInfo> manualInfo() => guard(() async {
+        final r = await dio.get('/payments/manual-info');
+        return ManualInfo.fromJson(r.data['data']);
+      });
+
+  @override
+  Future<void> uploadManualProof(String orderNo, String imagePath) =>
+      guard(() async {
+        final form = FormData.fromMap({
+          'proof': await MultipartFile.fromFile(imagePath),
+        });
+        await dio.post('/orders/$orderNo/payments/manual', data: form);
+      });
 }
 
 final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
   const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
-  return useFake
-      ? FakePaymentRepository(ref.read(orderRepositoryProvider) as FakeOrderRepository)
-      : ApiPaymentRepository(ref.read(dioProvider));
+  if (!useFake) return ApiPaymentRepository(ref.read(dioProvider));
+  final notifications = ref.read(notificationRepositoryProvider);
+  return FakePaymentRepository(
+    ref.read(orderRepositoryProvider) as FakeOrderRepository,
+    notifications: notifications is FakeNotificationRepository
+        ? notifications
+        : null,
+  );
+});
+
+final manualInfoProvider = FutureProvider.autoDispose<ManualInfo>((ref) {
+  return ref.watch(paymentRepositoryProvider).manualInfo();
 });
 
 Future<bool> waitPaid(

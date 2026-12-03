@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../notification/presentation/notifications_screen.dart';
 import '../data/catalog_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -14,6 +15,7 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Paiminstore'),
+        actions: const [NotificationBell()],
       ),
       bottomNavigationBar: const AppNavBar(selected: 0),
       body: AsyncView(

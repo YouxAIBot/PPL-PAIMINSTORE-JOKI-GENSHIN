@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/feedback.dart';
 import '../data/order_repository.dart';
 
 String? validateUid(String? v) =>
@@ -30,6 +34,7 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
   final _pass = TextEditingController();
   final _notes = TextEditingController();
   String _server = 'asia';
+  String? _attachment;
   bool _agree = false;
   bool _loading = false;
 
@@ -42,31 +47,37 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
     super.dispose();
   }
 
+  Future<void> _pickAttachment() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (file != null) setState(() => _attachment = file.path);
+  }
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     if (!_agree) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Setujui syarat terlebih dahulu')),
-      );
+      showSnack(context, 'Setujui syarat terlebih dahulu');
       return;
     }
     setState(() => _loading = true);
     try {
       final order = await ref.read(orderRepositoryProvider).create(
-        packageId: widget.packageId,
-        uid: _uid.text.trim(),
-        server: _server,
-        username: _user.text.trim(),
-        password: _pass.text,
-        notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-      );
-      if (mounted) context.go('/orders/${order.orderNo}/pay');
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal membuat pesanan')),
-        );
-      }
+            packageId: widget.packageId,
+            uid: _uid.text.trim(),
+            server: _server,
+            username: _user.text.trim(),
+            password: _pass.text,
+            notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            attachmentPath: _attachment,
+          );
+      if (!mounted) return;
+      ref.invalidate(ordersProvider);
+      context.go('/orders/${order.orderNo}/pay');
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -97,7 +108,8 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 initialValue: _server,
                 decoration: const InputDecoration(labelText: 'Server'),
                 items: servers.entries
-                    .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                    .map((e) =>
+                        DropdownMenuItem(value: e.key, child: Text(e.value)))
                     .toList(),
                 onChanged: (v) => setState(() => _server = v!),
               ),
@@ -113,7 +125,7 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 controller: _pass,
                 obscureText: true,
                 decoration:
-                const InputDecoration(labelText: 'Password HoYoverse'),
+                    const InputDecoration(labelText: 'Password HoYoverse'),
                 validator: required,
               ),
               const SizedBox(height: 4),
@@ -126,7 +138,41 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 controller: _notes,
                 maxLines: 3,
                 decoration:
-                const InputDecoration(labelText: 'Catatan (opsional)'),
+                    const InputDecoration(labelText: 'Catatan (opsional)'),
+              ),
+              const SizedBox(height: 12),
+              if (_attachment != null)
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.file(
+                        File(_attachment!),
+                        height: 160,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: IconButton.filledTonal(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() => _attachment = null),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: _pickAttachment,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const Text('Tambah foto (opsional)'),
+                ),
+              const SizedBox(height: 4),
+              const Text(
+                'Contoh: tangkapan layar target atau kebutuhan khusus.',
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -143,10 +189,10 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
                 onPressed: _loading ? null : _submit,
                 child: _loading
                     ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : const Text('Lanjut ke Pembayaran'),
               ),
             ],
