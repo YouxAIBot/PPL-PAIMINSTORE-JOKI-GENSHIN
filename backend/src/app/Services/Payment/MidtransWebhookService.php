@@ -79,6 +79,14 @@ class MidtransWebhookService
             $order->save();
         }
 
+        if ($target === PaymentStatus::Paid) {
+            $order->user->notify(new \App\Notifications\OrderStatusNotification(
+                'Pembayaran diterima',
+                'Pesanan #'.$order->order_no.' sudah masuk antrean.',
+                $order->order_no,
+            ));
+        }
+
         $this->activityLogger->record(
             actorId: null,
             action: 'payment.webhook',

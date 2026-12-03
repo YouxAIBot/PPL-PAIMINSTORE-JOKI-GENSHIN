@@ -1,0 +1,1 @@
+"""Paiminstore FastAPI service."""

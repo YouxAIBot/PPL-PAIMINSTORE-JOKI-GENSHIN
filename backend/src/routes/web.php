@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Illuminate\Support\Facades\Response;
+use App\Http\Controllers\Api\V1\Order\InvoiceController;
 
 /* NOTE: Do Not Remove
 / Livewire asset handling if using sub folder in domain
@@ -21,3 +22,7 @@ Livewire::setScriptRoute(function ($handle) {
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/invoices/{orderNo}', [InvoiceController::class, 'show'])
+    ->middleware('signed')
+    ->name('invoices.show');

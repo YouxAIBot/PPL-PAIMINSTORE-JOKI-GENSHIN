@@ -2,7 +2,14 @@
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Catalog\CatalogController;
+use App\Http\Controllers\Api\V1\Chat\ChatController;
+use App\Http\Controllers\Api\V1\Notification\NotificationController;
+use App\Http\Controllers\Api\V1\Order\InvoiceController;
+use App\Http\Controllers\Api\V1\Order\OrderController;
+use App\Http\Controllers\Api\V1\Payment\GatewayPaymentController;
+use App\Http\Controllers\Api\V1\Payment\ManualPaymentController;
 use App\Http\Controllers\Api\V1\Payment\MidtransWebhookController;
+use App\Http\Controllers\Api\V1\Profile\DeviceTokenController;
 use App\Http\Controllers\Api\V1\Profile\ProfileController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +35,29 @@ Route::prefix('v1')->group(function () {
         Route::get('me', [ProfileController::class, 'show']);
         Route::patch('me', [ProfileController::class, 'update']);
         Route::put('me/password', [ProfileController::class, 'password']);
+        Route::post('me/device-tokens', [DeviceTokenController::class, 'store']);
+        Route::delete('me/device-tokens/{token}', [DeviceTokenController::class, 'destroy']);
+
+        Route::get('chat/messages', [ChatController::class, 'index']);
+        Route::post('chat/messages', [ChatController::class, 'store']);
+        Route::post('chat/read', [ChatController::class, 'markRead']);
+        Route::get('chat/unread-count', [ChatController::class, 'unreadCount']);
+
+        Route::get('notifications', [NotificationController::class, 'index']);
+        Route::post('notifications/read-all', [NotificationController::class, 'markAllRead']);
+        Route::post('notifications/{id}/read', [NotificationController::class, 'markRead']);
+        Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
+
+        Route::get('payments/manual-info', [ManualPaymentController::class, 'info']);
+        Route::post('orders/{orderNo}/payments/manual', [ManualPaymentController::class, 'store']);
+        Route::post('orders/{orderNo}/payments/gateway', [GatewayPaymentController::class, 'store']);
+        Route::get('orders/{orderNo}/payment', [GatewayPaymentController::class, 'status']);
+
+        Route::get('orders', [OrderController::class, 'index']);
+        Route::post('orders', [OrderController::class, 'store']);
+        Route::get('orders/{orderNo}/queue', [OrderController::class, 'queueInfo']);
+        Route::get('orders/{orderNo}/invoice-link', [InvoiceController::class, 'link']);
+        Route::get('orders/{orderNo}', [OrderController::class, 'show']);
 
         Route::get('categories', [CatalogController::class, 'categories']);
         Route::get('categories/{slug}/packages', [CatalogController::class, 'packages']);

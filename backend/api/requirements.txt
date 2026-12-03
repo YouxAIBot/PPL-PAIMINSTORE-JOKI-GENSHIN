@@ -1,0 +1,10 @@
+fastapi>=0.133,<1
+uvicorn[standard]>=0.54,<1
+SQLAlchemy>=2.0,<2.1
+psycopg[binary]>=3.2,<4
+bcrypt>=4.2,<5
+PyJWT>=2.10,<3
+cryptography>=44,<51
+python-multipart>=0.0.20,<1
+httpx>=0.28,<1
+pytest>=8,<9

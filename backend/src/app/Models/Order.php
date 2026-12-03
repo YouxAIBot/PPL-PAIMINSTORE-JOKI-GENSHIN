@@ -74,6 +74,11 @@ class Order extends Model
         return $this->hasMany(Payment::class, 'order_id');
     }
 
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(Payment::class, 'order_id')->latestOfMany();
+    }
+
     public function review(): HasOne
     {
         return $this->hasOne(Review::class, 'order_id');
