@@ -109,7 +109,7 @@ class EditProfile extends BaseEditProfile
                     ])
                     ->columnSpan(2)
                     ->columns(1),
-                Forms\Components\Fieldset::make('Details')
+                Forms\Components\Fieldset::make('Detail')
                     ->schema([
                         $this->getNameFormComponent()
                             ->inlineLabel(false)
@@ -118,7 +118,7 @@ class EditProfile extends BaseEditProfile
                             ->inlineLabel(false)
                             ->columnSpan(2),
                         Forms\Components\TextInput::make('Current password')
-                            ->label('Current Password')
+                            ->label(__('filament-edit-profile::default.current_password'))
                             ->password()
                             ->required()
                             ->currentPassword()
@@ -133,8 +133,8 @@ class EditProfile extends BaseEditProfile
                     ])
                     ->columnSpan(4)
                     ->columns(2),
-                Forms\Components\Section::make(__('Browser Sessions '))
-                    ->description(__('Manage and log out your active sessions on other browsers and devices. '))
+                Forms\Components\Section::make(__('filament-edit-profile::default.browser_section_title'))
+                    ->description(__('filament-edit-profile::default.browser_section_description'))
                     ->schema([
                         Forms\Components\ViewField::make('browserSessions')
                             ->hiddenLabel()

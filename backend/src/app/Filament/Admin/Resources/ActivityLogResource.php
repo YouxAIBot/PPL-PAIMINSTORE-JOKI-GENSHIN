@@ -25,11 +25,11 @@ class ActivityLogResource extends Resource
 
     protected static ?string $navigationGroup = 'Sistem';
 
-    protected static ?string $navigationLabel = 'Audit API';
+    protected static ?string $navigationLabel = 'Log Audit';
 
-    protected static ?string $modelLabel = 'Audit API';
+    protected static ?string $modelLabel = 'Log Audit';
 
-    protected static ?string $pluralModelLabel = 'Audit API';
+    protected static ?string $pluralModelLabel = 'Log Audit';
 
     protected static ?int $navigationSort = 2;
 
@@ -64,6 +64,7 @@ class ActivityLogResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->actionsColumnLabel('Aksi')
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Waktu')
@@ -106,6 +107,9 @@ class ActivityLogResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make()->label('Lihat'),
             ])
+            ->emptyStateHeading('Belum ada log audit')
+            ->emptyStateDescription('Aktivitas admin akan tampil di sini.')
+            ->emptyStateIcon('heroicon-o-clipboard-document-list')
             ->defaultSort('created_at', 'desc');
     }
 

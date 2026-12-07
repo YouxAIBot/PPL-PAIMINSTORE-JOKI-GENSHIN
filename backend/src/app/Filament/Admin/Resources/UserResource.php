@@ -50,7 +50,7 @@ class UserResource extends Resource
     public static function getGlobalSearchResultDetails(Model $record): array
     {
         return [
-            'Role' => $record->roles->pluck('name')->implode(', '),
+            'Peran' => $record->roles->pluck('name')->implode(', '),
             'Email' => $record->email,
         ];
     }
@@ -63,6 +63,7 @@ class UserResource extends Resource
                 Forms\Components\Grid::make(2)
                     ->schema([
                         Forms\Components\TextInput::make('name')
+                            ->label('Nama')
                             ->minLength(2)
                             ->maxLength(255)
                             ->columnSpan('full')
@@ -77,12 +78,14 @@ class UserResource extends Resource
                             ->panelLayout('integrated')
                             ->columnSpan('full'),
                         Forms\Components\TextInput::make('email')
+                            ->label('Email')
                             ->required()
                             ->prefixIcon('heroicon-m-envelope')
                             ->columnSpan('full')
                             ->email(),
 
                         Forms\Components\TextInput::make('password')
+                            ->label('Kata sandi')
                             ->password()
                             ->confirmed()
                             ->columnSpan(1)
@@ -90,6 +93,7 @@ class UserResource extends Resource
                             ->dehydrated(fn ($state) => filled($state))
                             ->required(fn (string $context): bool => $context === 'create'),
                         Forms\Components\TextInput::make('password_confirmation')
+                            ->label('Konfirmasi kata sandi')
                             ->required(fn (string $context): bool => $context === 'create')
                             ->columnSpan(1)
                             ->password(),
@@ -112,18 +116,18 @@ class UserResource extends Resource
                             ->required()
                             ->default(UserStatus::Active->value),
                         Forms\Components\Toggle::make('show_on_leaderboard')
-                            ->label('Tampil di leaderboard')
+                            ->label('Tampil di papan peringkat')
                             ->default(true),
                     ])
                     ->columns(3),
 
-                Forms\Components\Section::make('Roles')
+                Forms\Components\Section::make('Akses tambahan')
                     ->schema([
                         Forms\Components\Select::make('roles')
                             ->required()
                             ->multiple()
                             ->relationship('roles', 'name')
-                            ->label('Roles'),
+                            ->label('Peran tambahan'),
                     ])
                     ->columns(1),
 
@@ -133,11 +137,14 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->actionsColumnLabel('Aksi')
             ->columns([
                 Tables\Columns\TextColumn::make('id')
+                    ->label('ID')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('name')
+                    ->label('Nama')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\ImageColumn::make('avatar_url')
@@ -145,6 +152,7 @@ class UserResource extends Resource
                     ->label('Avatar')
                     ->circular(),
                 Tables\Columns\TextColumn::make('email')
+                    ->label('Email')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('role')
@@ -164,10 +172,12 @@ class UserResource extends Resource
                     ->color(fn (UserStatus $state): string => $state === UserStatus::Active ? 'success' : 'danger')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('roles.name')
+                    ->label('Peran tambahan')
                     ->badge()
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Dibuat')
                     ->date()
                     ->sortable()
                     ->searchable(),
@@ -221,17 +231,17 @@ class UserResource extends Resource
                         );
                     }),
                 TableAction::make('resetPassword')
-                    ->label('Reset password')
+                    ->label('Reset kata sandi')
                     ->icon('heroicon-o-key')
                     ->color('warning')
                     ->form([
                         Forms\Components\TextInput::make('password')
-                            ->label('Password baru')
+                            ->label('Kata sandi baru')
                             ->password()
                             ->required()
                             ->rule(Password::default()),
                         Forms\Components\TextInput::make('password_confirmation')
-                            ->label('Konfirmasi password baru')
+                            ->label('Konfirmasi kata sandi baru')
                             ->password()
                             ->required()
                             ->same('password'),

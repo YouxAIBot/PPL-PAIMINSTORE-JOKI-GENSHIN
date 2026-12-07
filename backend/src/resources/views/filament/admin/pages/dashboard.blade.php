@@ -14,7 +14,7 @@
         <h2>Order &amp; Prioritas Antrian</h2>
         <p>Pantau order aktif, verifikasi pembayaran manual, dan penugasan booster dari satu tempat.</p>
     </div>
-    <span class="paimin-date">{{ now()->translatedFormat('d F Y') }}</span>
+    <span class="paimin-date">{{ now()->locale('id')->translatedFormat('d F Y') }}</span>
 </div>
 
 <div class="paimin-kpis">
@@ -22,9 +22,8 @@
         <div class="paimin-kpi">
             <div class="paimin-kpi-top">
                 <span class="paimin-kpi-label">{{ $stat['label'] }}</span>
-                <span class="paimin-kpi-dot {{ $stat['tone'] }}"></span>
             </div>
-            <div class="paimin-kpi-value">{{ $stat['value'] }}</div>
+            <div class="paimin-kpi-value {{ str_contains($stat['label'], 'Pendapatan') ? 'is-blue' : '' }}">{{ $stat['value'] }}</div>
         </div>
     @endforeach
 </div>
@@ -59,17 +58,17 @@
                         $server = $order->gameAccount?->server?->label();
                     @endphp
                     <tr>
-                        <td><span class="paimin-code">{{ $this->rowNumber($index) }}</span></td>
-                        <td><span class="paimin-code">{{ $order->order_no }}</span></td>
-                        <td>
+                        <td data-label="Antrian"><span class="paimin-code">{{ $this->rowNumber($index) }}</span></td>
+                        <td data-label="No. Order"><span class="paimin-code">{{ $order->order_no }}</span></td>
+                        <td data-label="Layanan">
                             <span>{{ $order->package?->name ?? 'Paket dihapus' }}</span>
                             <span class="paimin-sub">{{ $order->package?->category?->name }}</span>
                         </td>
-                        <td>
+                        <td data-label="Akun Game">
                             <span class="paimin-code">UID: {{ $order->gameAccount?->uid ?? '-' }}</span>
                             <span class="paimin-sub">{{ $server ? '('.$server.')' : '-' }}</span>
                         </td>
-                        <td>
+                        <td data-label="Booster / Pembayaran">
                             @if ($pendingManual)
                                 <span>Transfer Manual</span>
                                 <span class="paimin-sub">Bukti transfer menunggu dicek</span>
@@ -84,7 +83,7 @@
                                 <span class="paimin-sub">Pilih booster</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Status">
                             @if ($pendingManual)
                                 <a class="paimin-link" href="{{ PaymentResource::getUrl('index') }}">Verifikasi Bukti</a>
                             @elseif ($order->status === \App\Enums\OrderStatus::InProgress)

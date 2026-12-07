@@ -95,6 +95,7 @@ class PaymentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->actionsColumnLabel('Aksi')
             ->columns([
                 Tables\Columns\TextColumn::make('order.order_no')
                     ->label('Nomor order')

@@ -34,20 +34,20 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/><path d="M16 3h5v5"/></svg>
                 </span>
                 <div>
-                    <h1>Panel Admin Paiminstore</h1>
+                    <h1><span class="paimin-brand-long">Panel Admin Paiminstore</span><span class="paimin-brand-short">Paiminstore</span></h1>
                     <p>Kelola layanan, antrian order, verifikasi transfer manual, chat pelanggan &amp; laporan keuangan mingguan</p>
                 </div>
             </div>
 
             <div class="paimin-header-actions">
                 <span class="paimin-role">Owner / Admin</span>
-                <a href="{{ route('filament.admin.pages.laporan-keuangan.export') }}" class="paimin-btn paimin-btn-light">
+                <a href="{{ route('filament.admin.pages.laporan-keuangan.export') }}" class="paimin-btn paimin-btn-light" title="Export Excel">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-                    Export Excel
+                    <span class="paimin-btn-label">Export Excel</span>
                 </a>
-                <a href="{{ route('filament.admin.pages.laporan-keuangan.pdf') }}" target="_blank" rel="noopener" class="paimin-btn paimin-btn-dark">
+                <a href="{{ route('filament.admin.pages.laporan-keuangan.pdf') }}" target="_blank" rel="noopener" class="paimin-btn paimin-btn-dark" title="Export PDF">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
-                    Export PDF
+                    <span class="paimin-btn-label">Export PDF</span>
                 </a>
                 <a href="{{ filament()->getProfileUrl() }}" class="paimin-avatar" title="Profil">
                     {{ strtoupper(substr(auth()->user()?->name ?? 'A', 0, 1)) }}
@@ -82,4 +82,47 @@
             </main>
         </div>
     </div>
+
+    <script>
+        (() => {
+            const labelTables = () => {
+                document.querySelectorAll('.fi-ta-table').forEach((table) => {
+                    const headers = [...table.querySelectorAll('thead th')].map((th) => th.innerText.replace(/\s+/g, ' ').trim());
+                    if (!headers.length) return;
+                    table.querySelectorAll('tbody tr').forEach((row) => {
+                        if (row.querySelector('td[colspan]')) return;
+                        [...row.querySelectorAll(':scope > td')].forEach((cell, index) => {
+                            const header = headers[index];
+                            if (cell.querySelector('input[type="checkbox"]')) {
+                                cell.dataset.label = 'Pilih';
+                                cell.classList.add('paimin-stack-check');
+                            } else if (cell.classList.contains('fi-ta-actions-cell')) {
+                                cell.dataset.label = 'Aksi';
+                            } else if (header) {
+                                cell.dataset.label = (header === 'Actions' || header === 'Aksi') ? 'Aksi' : header;
+                            }
+                        });
+                    });
+                    table.classList.add('paimin-stack-table');
+                });
+            };
+            const fixFilterBadges = () => {
+                document.querySelectorAll('.fi-ta-filters-dropdown .fi-icon-btn-badge-ctn').forEach((el) => {
+                    const zero = (el.textContent || '').trim() === '0';
+                    el.style.display = zero ? 'none' : '';
+                });
+            };
+            let timer;
+            const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { labelTables(); fixFilterBadges(); }, 60); };
+            const closeNav = () => {
+                const toggle = document.getElementById('paimin-nav-toggle');
+                if (toggle) toggle.checked = false;
+            };
+            document.addEventListener('DOMContentLoaded', () => { closeNav(); schedule(); });
+            document.addEventListener('livewire:navigated', () => { closeNav(); schedule(); });
+            window.addEventListener('pageshow', closeNav);
+            const root = document.querySelector('.paimin-main') || document.body;
+            new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
+        })();
+    </script>
 </x-filament-panels::layout.base>

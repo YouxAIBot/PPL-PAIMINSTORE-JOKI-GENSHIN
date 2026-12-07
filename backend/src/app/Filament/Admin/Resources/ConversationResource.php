@@ -80,6 +80,7 @@ class ConversationResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->actionsColumnLabel('Aksi')
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')
                     ->label('Pengguna')
@@ -108,6 +109,9 @@ class ConversationResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
             ])
+            ->emptyStateHeading('Belum ada percakapan')
+            ->emptyStateDescription('Chat dari pelanggan akan tampil di sini.')
+            ->emptyStateIcon('heroicon-o-chat-bubble-left-right')
             ->defaultSort('last_message_at', 'desc');
     }
 

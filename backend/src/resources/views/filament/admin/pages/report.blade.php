@@ -9,7 +9,7 @@
         <h2>Laporan Keuangan Mingguan</h2>
         <p>Rekap pembayaran lunas dari Senin sampai Minggu ini.</p>
     </div>
-    <span class="paimin-date">{{ now()->startOfWeek()->translatedFormat('d M') }} &ndash; {{ now()->endOfWeek()->translatedFormat('d M Y') }}</span>
+    <span class="paimin-date">{{ now()->locale('id')->startOfWeek()->translatedFormat('d M') }} &ndash; {{ now()->locale('id')->endOfWeek()->translatedFormat('d M Y') }}</span>
 </div>
 
 <div class="paimin-kpis">
@@ -65,11 +65,11 @@
             <tbody>
                 @foreach ($payments as $payment)
                     <tr>
-                        <td><span class="paimin-code">{{ $payment->order?->order_no ?? '-' }}</span></td>
-                        <td>{{ $payment->order?->user?->name ?? '-' }}</td>
-                        <td>{{ $payment->order?->package?->name ?? '-' }}</td>
-                        <td>Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td>
-                        <td>{{ $payment->paid_at?->translatedFormat('d M Y, H:i') ?? '-' }}</td>
+                        <td data-label="No. Order"><span class="paimin-code">{{ $payment->order?->order_no ?? '-' }}</span></td>
+                        <td data-label="Pengguna">{{ $payment->order?->user?->name ?? '-' }}</td>
+                        <td data-label="Paket">{{ $payment->order?->package?->name ?? '-' }}</td>
+                        <td data-label="Nominal">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td>
+                        <td data-label="Dibayar">{{ $payment->paid_at?->locale('id')->translatedFormat('d M Y, H:i') ?? '-' }}</td>
                     </tr>
                 @endforeach
             </tbody>

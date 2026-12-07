@@ -62,6 +62,7 @@ class JokiCategoryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->actionsColumnLabel('Aksi')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nama')
