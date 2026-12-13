@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -288,6 +289,7 @@ it('menampilkan posisi antrean hanya untuk order sendiri', function () {
 });
 
 it('membuat transaksi Midtrans Snap dan membaca status pembayaran', function () {
+    Cache::flush();
     config([
         'services.midtrans.server_key' => 'server-key',
         'services.midtrans.client_key' => 'client-key',
@@ -307,11 +309,20 @@ it('membuat transaksi Midtrans Snap dan membaca status pembayaran', function () 
         ->assertJsonPath('data.snap_token', 'snap-token')
         ->assertJsonPath('data.redirect_url', 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token');
 
+    $payment = $order->payments()->firstOrFail();
+    expect(str_starts_with($payment->gateway_ref, $order->order_no.'-'))->toBeTrue();
+
     $this->assertDatabaseHas('payments', [
         'order_id' => $order->id,
         'method' => PaymentMethod::Gateway->value,
         'status' => PaymentStatus::Pending->value,
     ]);
+
+    // Membuka halaman pembayaran lagi memakai token yang sama, bukan transaksi baru.
+    $this->postJson('/api/v1/orders/'.$order->order_no.'/payments/gateway')
+        ->assertCreated()
+        ->assertJsonPath('data.snap_token', 'snap-token');
+    Http::assertSentCount(1);
 
     $this->getJson('/api/v1/orders/'.$order->order_no.'/payment')
         ->assertOk()
@@ -320,6 +331,23 @@ it('membuat transaksi Midtrans Snap dan membaca status pembayaran', function () 
 
     $other = iterationTwoApiOrder(User::factory()->create());
     $this->postJson('/api/v1/orders/'.$other->order_no.'/payments/gateway')->assertNotFound();
+});
+
+it('menolak Snap duplikat dengan pesan transaksi masih aktif', function () {
+    Cache::flush();
+    config([
+        'services.midtrans.server_key' => 'server-key',
+        'services.midtrans.client_key' => 'client-key',
+        'services.midtrans.is_production' => false,
+    ]);
+    Http::fake([
+        'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([], 406),
+    ]);
+    $order = iterationTwoApiOrder($this->user);
+
+    $this->postJson('/api/v1/orders/'.$order->order_no.'/payments/gateway')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('payment');
 });
 
 it('menolak transaksi gateway saat Midtrans belum dikonfigurasi', function () {

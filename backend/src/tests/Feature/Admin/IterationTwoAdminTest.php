@@ -130,7 +130,7 @@ it('memanggil API refund Midtrans untuk pembayaran gateway', function () {
     Livewire::test(ListPayments::class)
         ->callTableAction('refund', $payment->getKey(), data: ['refunded_amount' => 100000]);
 
-    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/' . $order->order_no . '/refund')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/' . $payment->gateway_ref . '/refund')
         && (int) $request['amount'] === 100000);
 
     expect($payment->refresh()->status)->toBe(PaymentStatus::Refunded)

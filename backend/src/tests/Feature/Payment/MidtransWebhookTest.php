@@ -207,6 +207,98 @@ it('tidak mengubah status apa pun untuk notifikasi pending', function () {
         ->and($order->payments()->first()->status)->toBe(PaymentStatus::Pending);
 });
 
+it('menolak notifikasi dengan nominal yang tidak sesuai', function () {
+    $order = createPendingOrder();
+
+    $payload = withSignature(midtransPayload([
+        'gross_amount' => '1000.00',
+    ]));
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', $payload)
+        ->assertStatus(422)
+        ->assertJson(['message' => 'Nominal tidak sesuai']);
+
+    $order->refresh();
+    expect($order->status)->toBe(OrderStatus::PendingPayment)
+        ->and($order->payments()->first()->status)->toBe(PaymentStatus::Pending);
+});
+
+it('mencari order lewat gateway_ref yang berbeda dari order_no', function () {
+    $order = createPendingOrder('ORD-TEST-002', 'ORD-TEST-002-20261213-abcd');
+
+    $payload = withSignature(midtransPayload([
+        'order_id' => 'ORD-TEST-002-20261213-abcd',
+        'transaction_id' => 'TRX-TEST-002',
+    ]));
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', $payload)
+        ->assertOk()
+        ->assertJson(['changed' => true]);
+
+    expect($order->refresh()->status)->toBe(OrderStatus::Queued);
+});
+
+it('menandai pembayaran refund dan membatalkan order', function () {
+    $order = createPendingOrder();
+
+    $payload = withSignature(midtransPayload([
+        'transaction_status' => 'refund',
+        'fraud_status' => null,
+    ]));
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', $payload)
+        ->assertOk()
+        ->assertJson(['changed' => true]);
+
+    $order->refresh();
+
+    expect($order->status)->toBe(OrderStatus::Cancelled)
+        ->and($order->cancel_reason)->toBe('Pembayaran direfund')
+        ->and($order->payments()->first()->status)->toBe(PaymentStatus::Refunded);
+});
+
+it('mengubah pembayaran paid menjadi refunded saat notifikasi refund datang', function () {
+    $order = createPendingOrder();
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', withSignature(midtransPayload()))
+        ->assertOk()
+        ->assertJson(['changed' => true]);
+
+    $refund = withSignature(midtransPayload([
+        'transaction_status' => 'refund',
+        'fraud_status' => null,
+    ]));
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', $refund)
+        ->assertOk()
+        ->assertJson(['changed' => true]);
+
+    expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+        ->and($order->payments()->first()->status)->toBe(PaymentStatus::Refunded);
+});
+
+it('tidak memproses pembayaran manual lewat webhook gateway', function () {
+    $order = createPendingOrder('ORD-MANUAL-001', 'MANUAL-ORD-MANUAL-001');
+    $order->payments()->delete();
+
+    Payment::create([
+        'order_id' => $order->id,
+        'method' => 'manual',
+        'gateway_ref' => 'MANUAL-ORD-MANUAL-001',
+        'amount' => 150000,
+        'status' => PaymentStatus::Pending,
+    ]);
+
+    $payload = withSignature(midtransPayload([
+        'order_id' => 'ORD-MANUAL-001',
+        'transaction_id' => null,
+    ]));
+
+    $this->postJson('/api/v1/payments/midtrans/webhook', $payload)->assertNotFound();
+
+    expect($order->refresh()->status)->toBe(OrderStatus::PendingPayment);
+});
+
 it('menolak payload yang tidak lengkap dengan422', function () {
     $this->postJson('/api/v1/payments/midtrans/webhook', ['order_id' => 'ORD-TEST-001'])
         ->assertUnprocessable()

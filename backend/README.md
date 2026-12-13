@@ -33,7 +33,15 @@ Tunggu sampai log berhenti dan tidak ada error, lalu tekan `Ctrl+C` (container t
 docker compose exec php php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
 ```
 
-Tempel hasilnya sebagai `CREDENTIAL_KEY=...` di `src/.env`. Isi juga `MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` dari akun Sandbox tim. Setelah mengubah `.env`:
+Tempel hasilnya sebagai `CREDENTIAL_KEY=...` di `src/.env`.
+
+Untuk Midtrans, jalankan perintah interaktif berikut. Kunci tidak ditampilkan di layar dan tidak ditulis ke git:
+
+```powershell
+docker compose exec php php artisan midtrans:configure
+```
+
+Isi Server Key dan Client Key dari dashboard Midtrans Sandbox. Perintah ini juga menanyakan `APP_URL` publik untuk webhook. Setelah mengubah `.env`:
 
 ```powershell
 docker compose exec php php artisan config:clear
@@ -117,10 +125,69 @@ Semua jawaban JSON. Bentuk data: `{"data": ...}`. Kesalahan validasi: 422 dengan
 | GET | `/categories/{slug}/packages` | Bearer | Paket aktif dalam kategori |
 | GET | `/packages/{id}` | Bearer | Detail paket |
 | POST | `/payments/midtrans/webhook` | signature | Notifikasi Midtrans |
+| GET | `/orders` | Bearer | Daftar order pengguna |
+| POST | `/orders` | Bearer | Buat order |
+| GET | `/orders/{no}` | Bearer | Detail order |
+| GET | `/orders/{no}/queue` | Bearer | Posisi antrean |
+| POST | `/orders/{no}/payments/gateway` | Bearer | Buat transaksi Midtrans Snap |
+| GET | `/orders/{no}/payment` | Bearer | Status pembayaran terakhir |
+| GET | `/payments/manual-info` | Bearer | Info rekening transfer manual |
+| POST | `/orders/{no}/payments/manual` | Bearer | Unggah bukti transfer |
+| GET | `/orders/{no}/invoice-link` | Bearer | Tautan invoice bertanda tangan |
 
-Belum ada: `/orders`, `/orders/{no}`, `/orders/{no}/queue`, `/orders/{no}/payments/gateway`, `/orders/{no}/payment`. Pengguna berstatus `banned` ditolak di login dan di setiap permintaan (token dicabut).
+Pengguna berstatus `banned` ditolak di login dan di setiap permintaan (token dicabut).
 
-Pembayaran: URL selesai Midtrans harus mengandung `/payment/finish` (gagal: `/payment/error`) karena aplikasi Mobile membaca URL itu.
+Pembayaran: URL selesai Midtrans harus mengandung `/payment/finish` (gagal: `/payment/error`) karena aplikasi Mobile membaca URL itu. Halaman `/payment/finish`, `/payment/error`, dan `/payment/unfinish` juga tersedia untuk pembayaran lewat browser.
+
+## Mengaktifkan Midtrans (Sandbox)
+
+Integrasi Snap dan webhook sudah ada di kode. Yang perlu dilakukan hanya mengisi kunci dan mendaftarkan URL webhook.
+
+1. Masuk ke [dashboard Midtrans Sandbox](https://dashboard.sandbox.midtrans.com), buka **Settings > Access Keys**, lalu salin **Server Key** dan **Client Key**.
+
+2. Isi kunci lewat perintah interaktif (nilai tidak ditampilkan di layar):
+
+```powershell
+docker compose exec php php artisan midtrans:configure
+```
+
+Jika prompt tidak muncul, jalankan dengan `docker compose exec -it php php artisan midtrans:configure`.
+
+Perintah ini menulis `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION`, dan `APP_URL` ke `src/.env`, lalu membersihkan cache konfigurasi.
+
+3. Midtrans tidak bisa mengirim webhook ke `localhost` atau `*.test`. Jalankan tunnel publik ke port API:
+
+```powershell
+cloudflared tunnel --url http://localhost:8000
+```
+
+Salin URL `https://....trycloudflare.com`, lalu jalankan `midtrans:configure` lagi dan isi `APP_URL` dengan URL tunnel itu.
+
+4. Daftarkan webhook di dashboard Midtrans, menu **Settings > Payment > Notification URL**:
+
+```text
+https://<url-tunnel>/api/v1/payments/midtrans/webhook
+```
+
+5. Periksa konfigurasi dan kredensial:
+
+```powershell
+docker compose exec php php artisan midtrans:configure --check
+docker compose exec php php artisan midtrans:configure --ping
+```
+
+`--check` menampilkan status tanpa mengubah `.env`; `--ping` memanggil API Midtrans untuk memastikan kunci benar (tidak menampilkan kunci).
+
+6. Jalankan Mobile dengan API asli (bukan data tiruan):
+
+```powershell
+flutter run --dart-define=USE_FAKE=false --dart-define=API_URL=http://10.0.2.2:8000/api/v1
+```
+
+7. Uji alur: buat order, pilih **Pembayaran Otomatis (Midtrans)**, bayar lewat simulator Sandbox, lalu pastikan pembayaran berubah menjadi `paid` dan order menjadi `queued`. Setiap notifikasi webhook yang mengubah status dicatat di tabel `activity_logs`.
+
+Catatan: mode Sandbox tidak memotong uang sungguhan. Untuk production, isi kunci production dan ubah `MIDTRANS_IS_PRODUCTION=true`, lalu daftarkan URL webhook HTTPS publik.
+
 
 ## Test
 
@@ -136,4 +203,5 @@ docker compose exec php php artisan test
 | Port 80, 443, atau 8000 sudah dipakai | Hentikan program lain yang memakainya (misalnya IIS atau Laragon), lalu `docker compose up -d` lagi |
 | `Class "Laravel\Sanctum\HasApiTokens" not found` | Jalankan `docker compose exec php composer update laravel/sanctum` |
 | `Order API: CREDENTIAL_KEY belum diset` | Isi `CREDENTIAL_KEY` di `src/.env`, lalu `config:clear` |
+| `Pembayaran online belum dikonfigurasi` atau webhook selalu 403 | Jalankan `docker compose exec php php artisan midtrans:configure`, lalu daftarkan URL webhook di dashboard Midtrans |
 | Mobile gagal konek | Pastikan `docker compose ps` menunjukkan `nginx` Running dan buka `http://localhost:8000/up` |

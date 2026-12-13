@@ -150,7 +150,7 @@ Future<bool> waitPaid(
   for (var i = 0; i < maxTries; i++) {
     final s = await repo.status(orderNo);
     if (s == 'paid') return true;
-    if (s == 'failed' || s == 'expired') return false;
+    if (s == 'failed' || s == 'expired' || s == 'refunded') return false;
     await Future.delayed(interval);
   }
   return false;
