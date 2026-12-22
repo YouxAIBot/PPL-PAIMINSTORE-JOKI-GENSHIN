@@ -6,7 +6,11 @@ import '../../features/catalog/presentation/home_screen.dart';
 import '../../features/catalog/presentation/package_detail_screen.dart';
 import '../../features/catalog/presentation/package_list_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
+import '../../features/explore/data/explore_models.dart';
+import '../../features/explore/presentation/explore_order_screen.dart';
+import '../../features/explore/presentation/explore_regions_screen.dart';
 import '../../features/notification/presentation/notifications_screen.dart';
+import '../../features/order/presentation/order_entry_screen.dart';
 import '../../features/order/presentation/order_form_screen.dart';
 import '../../features/order/presentation/order_wait_screen.dart';
 import '../../features/order/presentation/orders_screen.dart';
@@ -31,7 +35,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
       GoRoute(
         path: '/category/:slug',
-        builder: (_, s) => PackageListScreen(slug: s.pathParameters['slug']!),
+        builder: (_, s) => s.pathParameters['slug'] == exploreCategorySlug
+            ? const ExploreRegionsScreen()
+            : PackageListScreen(slug: s.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: '/explore/:slug',
+        builder: (_, s) => ExploreOrderScreen(slug: s.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: '/order/explore',
+        redirect: (_, s) =>
+            s.extra is ExploreSelection ? null : '/category/$exploreCategorySlug',
+        builder: (_, s) =>
+            OrderFormScreen(explore: s.extra! as ExploreSelection),
       ),
       GoRoute(
         path: '/package/:id',
@@ -68,6 +85,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/password',
         builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: '/orders/:no',
+        builder: (_, s) => OrderEntryScreen(orderNo: s.pathParameters['no']!),
       ),
       GoRoute(
         path: '/orders/:no/wait',

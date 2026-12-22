@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../core/format.dart';
@@ -238,6 +239,7 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (message.isPaymentRequest) return _PaymentCard(message: message);
     final mine = !message.fromAdmin;
     final fg = mine ? Colors.white : AppColors.text;
     final time = DateFormat('HH:mm').format(message.createdAt);
@@ -315,5 +317,93 @@ class _Attachment extends StatelessWidget {
     return url.startsWith('http')
         ? Image.network(url, fit: BoxFit.cover, errorBuilder: broken)
         : Image.file(File(url), fit: BoxFit.cover, errorBuilder: broken);
+  }
+}
+
+class _PaymentCard extends StatelessWidget {
+  final ChatMessage message;
+  const _PaymentCard({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final payable = message.orderStatus == 'pending_payment';
+    final no = message.orderNo!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.78,
+            ),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.accent, width: 1.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.check_circle, color: AppColors.success, size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'Pesanan disetujui',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message.body,
+                  style: const TextStyle(color: AppColors.textMuted, height: 1.4),
+                ),
+                if (message.orderTotal != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    rupiah(message.orderTotal!),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: payable
+                      ? FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                          ),
+                          onPressed: () => context.push('/orders/$no'),
+                          child: const Text('Bayar Sekarang'),
+                        )
+                      : OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                          ),
+                          onPressed: () => context.push('/orders/$no'),
+                          child: const Text('Lihat Pesanan'),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              DateFormat('HH:mm').format(message.createdAt),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

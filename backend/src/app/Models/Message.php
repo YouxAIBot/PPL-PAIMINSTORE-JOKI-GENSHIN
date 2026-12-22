@@ -17,6 +17,7 @@ class Message extends Model
         'body',
         'attachment_url',
         'read_at',
+        'type',
     ];
 
     protected function casts(): array

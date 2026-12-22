@@ -95,7 +95,7 @@ class Report extends Page
             $writer->addRow(Row::fromValues([
                 $payment->order?->order_no,
                 $payment->order?->user?->name,
-                $payment->order?->package?->name,
+                $payment->order?->display_name,
                 (float) $payment->amount,
                 $payment->paid_at?->format('Y-m-d H:i'),
             ]));

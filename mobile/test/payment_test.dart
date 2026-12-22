@@ -50,7 +50,7 @@ void main() {
     final orders = FakeOrderRepository(FakeCatalogRepository());
     final pay = FakePaymentRepository(orders);
     final o = await orders.create(
-      packageId: 5,
+      packageId: 10,
       uid: '812345678',
       server: 'asia',
       username: 'a',

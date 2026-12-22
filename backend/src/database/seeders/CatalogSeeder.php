@@ -7,7 +7,8 @@ use App\Models\JokiPackage;
 use Illuminate\Database\Seeder;
 
 /**
- * Katalog awal, sama dengan data tiruan di aplikasi Mobile. Aman dijalankan berulang.
+ * Katalog awal. Joki Explore Map tidak memakai paket lagi (lihat ExploreSeeder),
+ * paket lamanya dinonaktifkan. Aman dijalankan berulang.
  */
 class CatalogSeeder extends Seeder
 {
@@ -17,17 +18,8 @@ class CatalogSeeder extends Seeder
             [
                 'name' => 'Joki Explore Map',
                 'slug' => 'joki-explore-map',
-                'description' => 'Eksplorasi peta 100%: peti, teleport, dan Oculus.',
-                'packages' => [
-                    ['Mondstadt 100%', 75000, 36],
-                    ['Liyue 100%', 120000, 60],
-                    ['Inazuma 100%', 150000, 72],
-                    ['Sumeru 100%', 210000, 96],
-                    ['Fontaine 100%', 175000, 60],
-                    ['Natlan 100%', 185000, 72],
-                    ['Nod-Krai 100%', 165000, 60],
-                    ['Snezhnaya 100%', 220000, 96],
-                ],
+                'description' => 'Per daerah atau per persen, Mondstadt hingga Snezhnaya',
+                'packages' => [],
             ],
             [
                 'name' => 'Joki Satuan',
@@ -46,6 +38,11 @@ class CatalogSeeder extends Seeder
                 ],
             ],
         ];
+
+        $explore = JokiCategory::query()->where('slug', 'joki-explore-map')->first();
+        if ($explore) {
+            JokiPackage::query()->where('category_id', $explore->id)->update(['is_active' => false]);
+        }
 
         foreach ($catalog as $item) {
             $category = JokiCategory::updateOrCreate(

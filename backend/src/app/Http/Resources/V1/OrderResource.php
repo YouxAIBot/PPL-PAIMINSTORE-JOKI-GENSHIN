@@ -29,18 +29,24 @@ class OrderResource extends JsonResource
         }
 
         $latestPayment = $this->latestPayment;
-        $expiresAt = $this->status?->value === 'pending_payment'
-            ? $this->created_at?->copy()->addHours(24)
-            : null;
+        $expiresAt = $this->paymentDeadline();
 
         return [
             'order_no' => $this->order_no,
-            'status' => $this->status?->value,
+            'status' => $this->apiStatus(),
             'total_amount' => (int) $this->total_amount,
-            'package' => $this->package ? [
-                'id' => $this->package->id,
-                'name' => $this->package->name,
-            ] : null,
+            'package' => [
+                'id' => $this->package_id,
+                'name' => $this->display_name,
+            ],
+            'explore' => $this->region_id === null ? null : [
+                'mode' => $this->explore_mode,
+                'items' => $this->whenLoaded('exploreItems', fn () => $this->exploreItems->map(fn ($item): array => [
+                    'area' => $item->area_name,
+                    'progress' => $item->progress === null ? null : (int) $item->progress,
+                    'price' => (int) $item->price,
+                ])->all(), []),
+            ],
             'queue_position' => $queuePosition,
             'expires_at' => $expiresAt?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

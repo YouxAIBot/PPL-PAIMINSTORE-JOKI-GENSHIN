@@ -45,6 +45,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   final String? subtitle;
   final Widget? trailing;
   final bool showBack;
+  final String fallback;
 
   const PageHeader({
     super.key,
@@ -52,6 +53,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle,
     this.trailing,
     this.showBack = true,
+    this.fallback = '/home',
   });
 
   @override
@@ -59,7 +61,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canBack = showBack && context.canPop();
+    final canBack = showBack;
     return SafeArea(
       bottom: false,
       child: Container(
@@ -74,7 +76,8 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
             if (canBack) ...[
               CircleIconButton(
                 icon: Icons.arrow_back,
-                onPressed: () => context.pop(),
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go(fallback),
               ),
               const SizedBox(width: 14),
             ],

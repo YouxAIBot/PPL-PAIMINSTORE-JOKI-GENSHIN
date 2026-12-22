@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Catalog\CatalogController;
 use App\Http\Controllers\Api\V1\Chat\ChatController;
+use App\Http\Controllers\Api\V1\Explore\ExploreController;
 use App\Http\Controllers\Api\V1\Notification\NotificationController;
 use App\Http\Controllers\Api\V1\Order\InvoiceController;
 use App\Http\Controllers\Api\V1\Order\OrderController;
@@ -52,6 +53,9 @@ Route::prefix('v1')->group(function () {
         Route::post('orders/{orderNo}/payments/manual', [ManualPaymentController::class, 'store']);
         Route::post('orders/{orderNo}/payments/gateway', [GatewayPaymentController::class, 'store']);
         Route::get('orders/{orderNo}/payment', [GatewayPaymentController::class, 'status']);
+
+        Route::get('explore/regions', [ExploreController::class, 'regions']);
+        Route::post('orders/explore', [ExploreController::class, 'store'])->middleware('throttle:10,1');
 
         Route::get('orders', [OrderController::class, 'index']);
         Route::post('orders', [OrderController::class, 'store']);

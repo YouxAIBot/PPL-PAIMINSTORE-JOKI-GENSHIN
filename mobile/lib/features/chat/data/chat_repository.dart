@@ -12,6 +12,9 @@ class ChatMessage {
   final String? orderNo;
   final DateTime createdAt;
   final DateTime? readAt;
+  final String type;
+  final String? orderStatus;
+  final int? orderTotal;
 
   const ChatMessage({
     required this.id,
@@ -21,7 +24,12 @@ class ChatMessage {
     this.attachmentUrl,
     this.orderNo,
     this.readAt,
+    this.type = 'text',
+    this.orderStatus,
+    this.orderTotal,
   });
+
+  bool get isPaymentRequest => type == 'payment_request' && orderNo != null;
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         id: (j['id'] as num).toInt(),
@@ -33,6 +41,9 @@ class ChatMessage {
         readAt: j['read_at'] == null
             ? null
             : DateTime.parse(j['read_at']).toLocal(),
+        type: (j['type'] as String?) ?? 'text',
+        orderStatus: j['order']?['status'],
+        orderTotal: (j['order']?['total_amount'] as num?)?.toInt(),
       );
 
   ChatMessage markedRead(DateTime at) => ChatMessage(
@@ -43,6 +54,9 @@ class ChatMessage {
         attachmentUrl: attachmentUrl,
         orderNo: orderNo,
         readAt: readAt ?? at,
+        type: type,
+        orderStatus: orderStatus,
+        orderTotal: orderTotal,
       );
 }
 
@@ -109,6 +123,34 @@ class FakeChatRepository implements ChatRepository {
     return m;
   }
 
+  void postUser(String body, String orderNo) {
+    _items.add(ChatMessage(
+      id: ++_seq,
+      body: body,
+      fromAdmin: false,
+      orderNo: orderNo,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  void postPaymentRequest(String orderNo, int total) {
+    final now = DateTime.now();
+    for (var i = 0; i < _items.length; i++) {
+      if (!_items[i].fromAdmin) _items[i] = _items[i].markedRead(now);
+    }
+    _items.add(ChatMessage(
+      id: ++_seq,
+      body: 'Pesanan #$orderNo disetujui. Silakan bayar dalam 24 jam.',
+      fromAdmin: true,
+      orderNo: orderNo,
+      createdAt: now,
+      type: 'payment_request',
+      orderStatus: 'pending_payment',
+      orderTotal: total,
+    ));
+    _unread++;
+  }
+
   @override
   Future<void> markRead() async => _unread = 0;
 
@@ -123,7 +165,7 @@ class ApiChatRepository implements ChatRepository {
   @override
   Future<List<ChatMessage>> messages({int? afterId}) => guard(() async {
         final r = await dio.get('/chat/messages',
-            queryParameters: {if (afterId != null) 'after_id': afterId});
+            queryParameters: {'after_id': ?afterId});
         return (r.data['data'] as List)
             .map((e) => ChatMessage.fromJson(e))
             .toList();
@@ -138,7 +180,7 @@ class ApiChatRepository implements ChatRepository {
       guard(() async {
         final form = FormData.fromMap({
           if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
-          if (orderNo != null) 'order_no': orderNo,
+          'order_no': ?orderNo,
           if (imagePath != null)
             'attachment': await MultipartFile.fromFile(imagePath),
         });

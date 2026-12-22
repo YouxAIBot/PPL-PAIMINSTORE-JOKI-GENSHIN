@@ -167,9 +167,11 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
     final o = order.asData?.value;
     final remaining = o?.expiresAt?.difference(DateTime.now());
     final expired = remaining != null && remaining.isNegative;
-    final waiting = o?.awaitingVerification ?? false;
+    final waiting =
+        (o?.awaitingVerification ?? false) || (o?.awaitingAdmin ?? false);
     return Scaffold(
       appBar: PageHeader(
+        fallback: '/orders',
         title: 'Pembayaran',
         subtitle: 'Order #${widget.orderNo}',
         trailing: remaining == null || waiting
@@ -216,7 +218,14 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
                 ),
               ),
               const SizedBox(height: 28),
-              if (waiting)
+              if (o.awaitingAdmin)
+                _notice(
+                  Icons.support_agent,
+                  AppColors.warning,
+                  'Pesanan menunggu konfirmasi admin. Tombol bayar muncul '
+                  'di chat setelah admin menyetujui.',
+                ),
+              if (waiting && !o.awaitingAdmin)
                 _notice(
                   Icons.hourglass_top,
                   AppColors.warning,

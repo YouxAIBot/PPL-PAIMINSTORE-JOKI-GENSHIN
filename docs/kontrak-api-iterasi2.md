@@ -135,3 +135,43 @@ Notifikasi push lewat Firebase Cloud Messaging butuh proyek Firebase milik tim. 
 | DELETE | `/me/device-tokens/{token}` | saat logout |
 
 Tabel `device_tokens` sudah ada. Notifikasi di bagian 3 nanti dikirim juga sebagai push ke token milik pengguna.
+
+## 8. Joki Explore Map (per daerah / per persen)
+
+Kategori `joki-explore-map` tidak memakai paket lagi. Pengguna memilih wilayah, lalu memesan **per daerah** (cukup pilih daerah tanpa mengisi progres, harga tetap, ditujukan untuk daerah dengan progres maksimal 60% dan dicek admin saat menyetujui) atau **per persen** (`(100 − progres) × harga per persen`, untuk progres berapa pun). Harga selalu dihitung ulang di server.
+
+| Wilayah | Per daerah | Per persen |
+| --- | --- | --- |
+| Mondstadt | 35.000 | 500 |
+| Liyue | 35.000 | 500 |
+| Inazuma | 40.000 | 1.000 |
+| Sumeru | 45.000 | 1.500 |
+| Fontaine | 45.000 | 1.500 |
+| Natlan | 45.000 | 2.000 |
+| Nod-Krai | 45.000 | 2.000 |
+| Snezhnaya | 50.000 | 2.500 |
+
+Harga dan daftar daerah bisa diubah admin di panel, menu **Katalog → Wilayah Explore**.
+
+| Metode | Path | Isi / Jawaban |
+| --- | --- | --- |
+| GET | `/explore/regions` | `{"data":[{"id","name","slug","price_per_area","price_per_percent","max_area_progress":60,"areas":[{"id","name"}]}]}` |
+| POST | `/orders/explore` (multipart, maks 10 per menit) | `region_id`, `mode` (`area`/`percent`), `items[i][area_id]`, `items[i][progress]` (0–99, wajib hanya untuk `mode=percent`, abaikan untuk `mode=area`), `uid`, `server`, `game_username`, `game_password`, `notes?`, `attachment?`, `accept_disclaimer=1` → 201 `OrderResource` |
+
+Aturan validasi (422): daerah harus milik wilayah itu dan aktif, tidak boleh dobel, maksimal 30 daerah, dan pada `mode=percent` progres sekarang wajib diisi. Pada `mode=area` progres tidak dikirim dan disimpan `null`.
+
+### Alur persetujuan admin
+
+1. Order explore dibuat dengan status API `awaiting_admin` ("Menunggu Admin"), `expires_at: null`. Di database status tetap `pending_payment` + `requires_approval=true` + `approved_at=null`.
+2. Server otomatis mengirim pesan ringkasan pesanan ke chat atas nama pengguna.
+3. Selama `awaiting_admin`, `POST /orders/{no}/pay/gateway` dan `/pay/manual` menjawab 422 "Pesanan masih menunggu persetujuan admin". Order ini tidak ikut dibatalkan otomatis.
+4. Admin membuka pesanan di panel → aksi **Setujui Explore** (boleh mengubah total, minimal 1.000) atau **Tolak Explore** (status jadi `cancelled`).
+5. Setelah disetujui: status API menjadi `pending_payment`, batas bayar 24 jam dihitung dari `approved_at`, muncul pesan chat bertipe `payment_request`, dan pengguna mendapat notifikasi "Pesanan disetujui".
+
+### Perubahan bentuk data
+
+- `OrderResource`: `status` bisa `awaiting_admin`; `package` menjadi `{"id": null, "name": "Explore Sumeru (Per Persen)"}` untuk order explore; field baru `explore: {"mode", "items":[{"area","progress","price"}]}` (`progress` bernilai `null` untuk per daerah) pada detail order.
+- `MessageResource`: field baru `type` (`text` atau `payment_request`) dan `order: {"order_no","status","total_amount"}`. Aplikasi menampilkan pesan `payment_request` sebagai kartu dengan tombol **Bayar Sekarang**.
+- `GET /chat/messages` tanpa `after_id` sekarang mengembalikan 50 pesan **terbaru** (urut lama → baru). Sebelumnya yang terambil 50 pesan terlama.
+
+Catatan: API FastAPI (`backend/api`) belum mendukung fitur ini.

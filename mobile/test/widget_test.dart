@@ -16,29 +16,29 @@ void main() {
 
   test('repository tiruan memuat paket dari kategori', () async {
     final repo = FakeCatalogRepository();
-    final pkgs = await repo.packages('joki-explore-map');
-    expect(pkgs.length, 8);
-    expect(pkgs.first.name, 'Mondstadt 100%');
+    expect(await repo.packages('joki-explore-map'), isEmpty);
+    final pkgs = await repo.packages('joki-satuan');
+    expect(pkgs.single.name, 'Spiral Abyss Floor 9-12');
   });
 
-  test('detail paket Fontaine memiliki harga 175000', () async {
-    final p = await FakeCatalogRepository().package(5);
-    expect(p.name, 'Fontaine 100%');
-    expect(p.price, 175000);
+  test('detail paket Quest Archon Fontaine memiliki harga 60000', () async {
+    final p = await FakeCatalogRepository().package(10);
+    expect(p.name, 'Quest Archon Fontaine');
+    expect(p.price, 60000);
   });
 
   test('order tiruan memakai nama dan harga paket', () async {
     final repo = FakeOrderRepository(FakeCatalogRepository());
     final o = await repo.create(
-      packageId: 5,
+      packageId: 10,
       uid: '812345678',
       server: 'asia',
       username: 'akun@example.com',
       password: 'rahasia123',
     );
     expect(o.status, 'pending_payment');
-    expect(o.packageName, 'Fontaine 100%');
-    expect(o.total, 175000);
+    expect(o.packageName, 'Quest Archon Fontaine');
+    expect(o.total, 60000);
     expect(o.orderNo, startsWith('PMS-'));
     expect((await repo.list()).length, 1);
   });

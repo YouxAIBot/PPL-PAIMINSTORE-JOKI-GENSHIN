@@ -57,7 +57,7 @@
                     <tr>
                         <td>{{ $payment->order?->order_no ?? '-' }}</td>
                         <td>{{ $payment->order?->user?->name ?? '-' }}</td>
-                        <td>{{ $payment->order?->package?->name ?? '-' }}</td>
+                        <td>{{ $payment->order?->display_name ?? '-' }}</td>
                         <td class="num">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td>
                         <td>{{ $payment->paid_at?->translatedFormat('d M Y, H:i') ?? '-' }}</td>
                     </tr>

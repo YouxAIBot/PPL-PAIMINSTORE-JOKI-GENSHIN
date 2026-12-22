@@ -137,7 +137,8 @@ class MidtransWebhookService
      */
     private function signatureIsValid(array $payload): bool
     {
-        $serverKey = trim((string) config('services.midtrans.server_key'));
+        // Sejak 28 Okt 2026 Midtrans memakai Signature Secret Key. Akun lama nilainya sama dengan Server Key.
+        $serverKey = trim((string) (config('services.midtrans.signature_key') ?: config('services.midtrans.server_key')));
 
         // Kunci belum diisi di .env: semua notifikasi ditolak, tidak ada jalan pintas.
         if ($serverKey === '') {

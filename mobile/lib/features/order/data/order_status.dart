@@ -1,6 +1,7 @@
 import 'order_repository.dart';
 
 const statusLabel = {
+  'awaiting_admin': 'Menunggu Admin',
   'pending_payment': 'Menunggu Pembayaran',
   'queued': 'Menunggu Antrian',
   'in_progress': 'Dikerjakan',
@@ -18,7 +19,9 @@ String displayStatus(Order o) {
 }
 
 bool matchesTab(int tab, String status) => switch (tab) {
-      1 => status == 'pending_payment' || status == 'queued',
+      1 => status == 'awaiting_admin' ||
+          status == 'pending_payment' ||
+          status == 'queued',
       2 => status == 'in_progress',
       3 => status == 'completed',
       _ => true,

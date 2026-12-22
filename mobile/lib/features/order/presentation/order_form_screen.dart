@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/ui.dart';
 import '../../catalog/data/catalog_providers.dart';
 import '../../catalog/presentation/package_detail_screen.dart';
+import '../../explore/data/explore_models.dart';
 import '../data/order_repository.dart';
 
 String? validateUid(String? v) =>
@@ -24,8 +26,10 @@ const serverLabels = {
 };
 
 class OrderFormScreen extends ConsumerStatefulWidget {
-  final int packageId;
-  const OrderFormScreen({super.key, required this.packageId});
+  final int? packageId;
+  final ExploreSelection? explore;
+  const OrderFormScreen({super.key, this.packageId, this.explore})
+      : assert(packageId != null || explore != null);
 
   @override
   ConsumerState<OrderFormScreen> createState() => _OrderFormScreenState();
@@ -68,16 +72,37 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
       return;
     }
     setState(() => _loading = true);
+    final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
+    final repo = ref.read(orderRepositoryProvider);
     try {
-      final order = await ref.read(orderRepositoryProvider).create(
-            packageId: widget.packageId,
-            uid: _uid.text.trim(),
-            server: _server,
-            username: _user.text.trim(),
-            password: _pass.text,
-            notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-            attachmentPath: _attachment,
-          );
+      final explore = widget.explore;
+      if (explore != null) {
+        final order = await repo.createExplore(
+          selection: explore,
+          uid: _uid.text.trim(),
+          server: _server,
+          username: _user.text.trim(),
+          password: _pass.text,
+          notes: notes,
+          attachmentPath: _attachment,
+        );
+        if (!mounted) return;
+        ref.invalidate(ordersProvider);
+        final router = GoRouter.of(context);
+        showSnack(context, 'Pesanan terkirim, tunggu konfirmasi admin di chat');
+        router.go('/orders');
+        router.push('/chat?order=${Uri.encodeComponent(order.orderNo)}');
+        return;
+      }
+      final order = await repo.create(
+        packageId: widget.packageId!,
+        uid: _uid.text.trim(),
+        server: _server,
+        username: _user.text.trim(),
+        password: _pass.text,
+        notes: notes,
+        attachmentPath: _attachment,
+      );
       if (!mounted) return;
       ref.invalidate(ordersProvider);
       context.go('/orders/${order.orderNo}/pay');
@@ -135,12 +160,15 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pkg = ref.watch(packageProvider(widget.packageId)).asData?.value;
+    final explore = widget.explore;
+    final pkg = explore != null
+        ? null
+        : ref.watch(packageProvider(widget.packageId!)).asData?.value;
+    final subtitle = explore != null
+        ? '${explore.serviceName} • ${rupiah(explore.total)}'
+        : (pkg == null ? null : packageTitle(pkg));
     return Scaffold(
-      appBar: PageHeader(
-        title: 'Data Akun Game',
-        subtitle: pkg == null ? null : packageTitle(pkg),
-      ),
+      appBar: PageHeader(title: 'Data Akun Game', subtitle: subtitle),
       body: ActionLayout(
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
@@ -282,7 +310,12 @@ class _OrderFormScreenState extends ConsumerState<OrderFormScreen> {
         ),
         action: FilledButton(
           onPressed: _loading ? null : _submit,
-          child: LoadingLabel(loading: _loading, text: 'Lanjut ke Pembayaran'),
+          child: LoadingLabel(
+            loading: _loading,
+            text: widget.explore != null
+                ? 'Kirim ke Admin'
+                : 'Lanjut ke Pembayaran',
+          ),
         ),
       ),
     );

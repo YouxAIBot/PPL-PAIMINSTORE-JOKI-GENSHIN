@@ -8,6 +8,7 @@ import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/order_repository.dart';
 import '../data/order_status.dart';
+import 'order_entry_screen.dart';
 
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
@@ -79,13 +80,14 @@ BadgeTone toneOf(Order o) {
   if (o.status == 'cancelled' || o.proofRejected) return BadgeTone.danger;
   if (o.status == 'completed') return BadgeTone.dark;
   if (o.status == 'in_progress') return BadgeTone.accent;
-  if (o.awaitingVerification) return BadgeTone.warning;
+  if (o.awaitingVerification || o.awaitingAdmin) return BadgeTone.warning;
   return BadgeTone.muted;
 }
 
 String shortStatus(Order o) {
   if (o.refunded) return 'Refund';
   if (o.awaitingVerification) return 'Verifikasi';
+  if (o.awaitingAdmin) return 'Menunggu Admin';
   return switch (o.status) {
     'pending_payment' || 'queued' => 'Menunggu',
     'in_progress' => 'Dikerjakan',
@@ -99,6 +101,7 @@ String orderNote(Order o) {
   if (o.refunded) return 'Dana dikembalikan';
   if (o.awaitingVerification) return 'Menunggu verifikasi';
   if (o.proofRejected) return 'Bukti ditolak';
+  if (o.awaitingAdmin) return 'Menunggu konfirmasi admin';
   return switch (o.status) {
     'pending_payment' => 'Menunggu Bayar',
     'queued' => o.queuePosition == null
@@ -123,9 +126,7 @@ class _OrderTile extends StatelessWidget {
       if (o.createdAt != null) tanggalSingkat(o.createdAt!),
     ].join(' • ');
     return InkWell(
-      onTap: () => context.push(o.status == 'pending_payment'
-          ? '/orders/${o.orderNo}/pay'
-          : '/orders/${o.orderNo}/wait'),
+      onTap: () => context.push(orderTarget(o)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 18),
         child: Row(

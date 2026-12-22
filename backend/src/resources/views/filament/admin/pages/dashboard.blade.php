@@ -61,7 +61,7 @@
                         <td data-label="Antrian"><span class="paimin-code">{{ $this->rowNumber($index) }}</span></td>
                         <td data-label="No. Order"><span class="paimin-code">{{ $order->order_no }}</span></td>
                         <td data-label="Layanan">
-                            <span>{{ $order->package?->name ?? 'Paket dihapus' }}</span>
+                            <span>{{ $order->display_name }}</span>
                             <span class="paimin-sub">{{ $order->package?->category?->name }}</span>
                         </td>
                         <td data-label="Akun Game">

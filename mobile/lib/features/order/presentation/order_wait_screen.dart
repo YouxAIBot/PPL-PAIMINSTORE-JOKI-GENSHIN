@@ -61,6 +61,7 @@ class _OrderWaitScreenState extends ConsumerState<OrderWaitScreen> {
     final queue = ref.watch(queueProvider(widget.orderNo)).asData?.value;
     return Scaffold(
       appBar: PageHeader(
+        fallback: '/orders',
         title: 'Status Antrian',
         subtitle: 'Order #${widget.orderNo}',
       ),

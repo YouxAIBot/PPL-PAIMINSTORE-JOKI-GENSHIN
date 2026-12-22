@@ -19,7 +19,13 @@ class MessageResource extends JsonResource
             'id' => $this->id,
             'body' => $this->body,
             'sender' => $this->sender_id === $this->conversation->user_id ? 'user' : 'admin',
+            'type' => $this->type ?? 'text',
             'order_no' => $this->order?->order_no,
+            'order' => $this->order ? [
+                'order_no' => $this->order->order_no,
+                'status' => $this->order->apiStatus(),
+                'total_amount' => (int) $this->order->total_amount,
+            ] : null,
             'attachment_url' => $this->attachment_url,
             'created_at' => $this->created_at?->toIso8601String(),
             'read_at' => $this->read_at?->toIso8601String(),

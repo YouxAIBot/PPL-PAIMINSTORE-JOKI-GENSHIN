@@ -3,6 +3,9 @@ import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../chat/data/chat_repository.dart';
+import '../../explore/data/explore_models.dart';
+import '../../notification/data/notification_repository.dart';
 
 class Order {
   final String orderNo;
@@ -49,6 +52,8 @@ class Order {
             : DateTime.parse(j['created_at']).toLocal(),
       );
 
+  bool get awaitingAdmin => status == 'awaiting_admin';
+
   bool get awaitingVerification =>
       status == 'pending_payment' &&
       paymentMethod == 'manual' &&
@@ -68,6 +73,8 @@ class Order {
   Order copyWith({
     String? status,
     int? queuePosition,
+    int? total,
+    DateTime? expiresAt,
     String? paymentMethod,
     String? paymentStatus,
   }) =>
@@ -75,9 +82,9 @@ class Order {
         orderNo: orderNo,
         status: status ?? this.status,
         packageName: packageName,
-        total: total,
+        total: total ?? this.total,
         queuePosition: queuePosition ?? this.queuePosition,
-        expiresAt: expiresAt,
+        expiresAt: expiresAt ?? this.expiresAt,
         paymentMethod: paymentMethod ?? this.paymentMethod,
         paymentStatus: paymentStatus ?? this.paymentStatus,
         uid: uid,
@@ -124,13 +131,69 @@ abstract class OrderRepository {
   Future<Order> detail(String orderNo);
   Future<QueueInfo> queue(String orderNo);
   Future<String> invoiceLink(String orderNo);
+  Future<Order> createExplore({
+    required ExploreSelection selection,
+    required String uid,
+    required String server,
+    required String username,
+    required String password,
+    String? notes,
+    String? attachmentPath,
+  });
 }
 
 class FakeOrderRepository implements OrderRepository {
   final CatalogRepository catalog;
+  final Duration approvalDelay;
+  final void Function(Order order, String summary)? onExploreCreated;
+  final void Function(Order order)? onApproved;
   final _orders = <Order>[];
 
-  FakeOrderRepository(this.catalog);
+  FakeOrderRepository(
+    this.catalog, {
+    this.approvalDelay = const Duration(seconds: 6),
+    this.onExploreCreated,
+    this.onApproved,
+  });
+
+  @override
+  Future<Order> createExplore({
+    required ExploreSelection selection,
+    required String uid,
+    required String server,
+    required String username,
+    required String password,
+    String? notes,
+    String? attachmentPath,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (selection.lines.isEmpty) throw Exception('Pilih minimal satu daerah');
+    final no = 'PMS-${DateTime.now().year}-'
+        '${(_orders.length + 1).toString().padLeft(3, '0')}';
+    final order = Order(
+      orderNo: no,
+      status: 'awaiting_admin',
+      packageName: selection.serviceName,
+      total: selection.total,
+      uid: uid,
+      server: server,
+      createdAt: DateTime.now(),
+    );
+    _orders.insert(0, order);
+    onExploreCreated?.call(order, selection.summary(no));
+    Future.delayed(approvalDelay, () => approve(no));
+    return order;
+  }
+
+  void approve(String orderNo) {
+    final i = _orders.indexWhere((o) => o.orderNo == orderNo);
+    if (i < 0 || _orders[i].status != 'awaiting_admin') return;
+    _orders[i] = _orders[i].copyWith(
+      status: 'pending_payment',
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+    );
+    onApproved?.call(_orders[i]);
+  }
 
   @override
   Future<Order> create({
@@ -234,7 +297,7 @@ class ApiOrderRepository implements OrderRepository {
           'game_username': username,
           'game_password': password,
           'accept_disclaimer': '1',
-          if (notes != null) 'notes': notes,
+          'notes': ?notes,
           if (attachmentPath != null)
             'attachment': await MultipartFile.fromFile(attachmentPath),
         });
@@ -245,7 +308,7 @@ class ApiOrderRepository implements OrderRepository {
   @override
   Future<List<Order>> list({String? status}) => guard(() async {
         final r = await dio.get('/orders',
-            queryParameters: {if (status != null) 'status': status});
+            queryParameters: {'status': ?status});
         return (r.data['data'] as List).map((e) => Order.fromJson(e)).toList();
       });
 
@@ -266,13 +329,63 @@ class ApiOrderRepository implements OrderRepository {
         final r = await dio.get('/orders/$orderNo/invoice-link');
         return r.data['data']['url'] as String;
       });
+
+  @override
+  Future<Order> createExplore({
+    required ExploreSelection selection,
+    required String uid,
+    required String server,
+    required String username,
+    required String password,
+    String? notes,
+    String? attachmentPath,
+  }) =>
+      guard(() async {
+        final form = FormData.fromMap({
+          'region_id': selection.region.id,
+          'mode': selection.mode.value,
+          for (var i = 0; i < selection.lines.length; i++) ...{
+            'items[$i][area_id]': selection.lines[i].area.id,
+            if (selection.lines[i].progress != null)
+              'items[$i][progress]': selection.lines[i].progress,
+          },
+          'uid': uid,
+          'server': server,
+          'game_username': username,
+          'game_password': password,
+          'accept_disclaimer': '1',
+          'notes': ?notes,
+          if (attachmentPath != null)
+            'attachment': await MultipartFile.fromFile(attachmentPath),
+        });
+        final r = await dio.post('/orders/explore', data: form);
+        return Order.fromJson(r.data['data']);
+      });
 }
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
-  return useFake
-      ? FakeOrderRepository(ref.read(catalogRepositoryProvider))
-      : ApiOrderRepository(ref.read(dioProvider));
+  if (!useFake) return ApiOrderRepository(ref.read(dioProvider));
+  final chat = ref.read(chatRepositoryProvider);
+  final notifications = ref.read(notificationRepositoryProvider);
+  return FakeOrderRepository(
+    ref.read(catalogRepositoryProvider),
+    onExploreCreated: (order, summary) {
+      if (chat is FakeChatRepository) chat.postUser(summary, order.orderNo);
+    },
+    onApproved: (order) {
+      if (chat is FakeChatRepository) {
+        chat.postPaymentRequest(order.orderNo, order.total);
+      }
+      if (notifications is FakeNotificationRepository) {
+        notifications.add(
+          'Pesanan disetujui',
+          'Pesanan #${order.orderNo} disetujui admin. Silakan lanjut bayar.',
+          order.orderNo,
+        );
+      }
+    },
+  );
 });
 
 final orderDetailProvider =

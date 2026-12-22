@@ -24,7 +24,13 @@ class CancelExpiredOrders extends Command
         Order::query()
             ->where('status', OrderStatus::PendingPayment)
             ->whereNull('paid_at')
-            ->where('created_at', '<=', $cutoff)
+            ->where(function ($query) use ($cutoff): void {
+                $query->where(function ($query) use ($cutoff): void {
+                    $query->where('requires_approval', false)->where('created_at', '<=', $cutoff);
+                })->orWhere(function ($query) use ($cutoff): void {
+                    $query->where('requires_approval', true)->where('approved_at', '<=', $cutoff);
+                });
+            })
             ->orderBy('id')
             ->chunkById(100, function ($orders) use ($activityLogger, &$cancelled): void {
                 foreach ($orders as $order) {
@@ -35,7 +41,12 @@ class CancelExpiredOrders extends Command
                             return false;
                         }
 
-                        if ($locked->created_at->gt(now()->subHours(24))) {
+                        if ($locked->awaitingAdmin()) {
+                            return false;
+                        }
+
+                        $deadline = $locked->paymentDeadline();
+                        if ($deadline === null || $deadline->isFuture()) {
                             return false;
                         }
 

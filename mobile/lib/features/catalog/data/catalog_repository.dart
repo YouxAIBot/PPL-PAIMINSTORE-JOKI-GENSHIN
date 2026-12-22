@@ -16,7 +16,7 @@ class FakeCatalogRepository implements CatalogRepository {
       id: 1,
       name: 'Joki Explore Map',
       slug: 'joki-explore-map',
-      description: 'Mondstadt hingga Snezhnaya (8 Wilayah)',
+      description: 'Per daerah atau per persen, Mondstadt hingga Snezhnaya',
     ),
     Category(
       id: 2,
@@ -32,17 +32,8 @@ class FakeCatalogRepository implements CatalogRepository {
     ),
   ];
 
-  static const _pkgs = {
-    'joki-explore-map': [
-      Package(id: 1, name: 'Mondstadt 100%', price: 75000, estimatedHours: 36),
-      Package(id: 2, name: 'Liyue 100%', price: 120000, estimatedHours: 60),
-      Package(id: 3, name: 'Inazuma 100%', price: 150000, estimatedHours: 72),
-      Package(id: 4, name: 'Sumeru 100%', price: 210000, estimatedHours: 96),
-      Package(id: 5, name: 'Fontaine 100%', price: 175000, estimatedHours: 60),
-      Package(id: 6, name: 'Natlan 100%', price: 185000, estimatedHours: 72),
-      Package(id: 7, name: 'Nod-Krai 100%', price: 165000, estimatedHours: 60),
-      Package(id: 8, name: 'Snezhnaya 100%', price: 220000, estimatedHours: 96),
-    ],
+  static const Map<String, List<Package>> _pkgs = {
+    'joki-explore-map': <Package>[],
     'joki-satuan': [
       Package(id: 9, name: 'Spiral Abyss Floor 9-12', price: 45000, estimatedHours: 12),
     ],

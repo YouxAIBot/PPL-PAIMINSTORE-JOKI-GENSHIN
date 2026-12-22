@@ -67,7 +67,7 @@
                     <tr>
                         <td data-label="No. Order"><span class="paimin-code">{{ $payment->order?->order_no ?? '-' }}</span></td>
                         <td data-label="Pengguna">{{ $payment->order?->user?->name ?? '-' }}</td>
-                        <td data-label="Paket">{{ $payment->order?->package?->name ?? '-' }}</td>
+                        <td data-label="Paket">{{ $payment->order?->display_name ?? '-' }}</td>
                         <td data-label="Nominal">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td>
                         <td data-label="Dibayar">{{ $payment->paid_at?->locale('id')->translatedFormat('d M Y, H:i') ?? '-' }}</td>
                     </tr>

@@ -53,7 +53,7 @@ class InvoiceController extends Controller
             'Tanggal bayar: '.($order->paid_at?->toIso8601String() ?? '-'),
             'Nama pelanggan: '.$order->user->name,
             'Email: '.$order->user->email,
-            'Paket: '.$order->package->name,
+            'Paket: '.$order->display_name,
             'Metode: '.($order->latestPayment?->method?->value ?? '-'),
             'Total: Rp '.number_format((int) $order->total_amount, 0, ',', '.'),
         ];

@@ -24,9 +24,9 @@ class ChatController extends Controller
             return MessageResource::collection(collect());
         }
 
-        $query = $conversation->messages()->with(['conversation', 'order'])->orderBy('id');
+        $query = $conversation->messages()->with(['conversation', 'order']);
         if (isset($data['after_id'])) {
-            $query->where('id', '>', $data['after_id']);
+            $query->where('id', '>', $data['after_id'])->orderBy('id');
         } else {
             $query->orderByDesc('id')->limit(50);
         }

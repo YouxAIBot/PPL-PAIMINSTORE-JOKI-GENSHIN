@@ -8,6 +8,8 @@ use App\Filament\Admin\Resources\OrderResource\Pages;
 use App\Models\JokiPackage;
 use App\Models\Order;
 use App\Services\Audit\ActivityLogger;
+use App\Services\Order\ExploreApproval;
+use Filament\Notifications\Notification;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -82,7 +84,8 @@ class OrderResource extends Resource
                     ->relationship('package', 'name')
                     ->searchable()
                     ->preload()
-                    ->required()
+                    ->required(fn (?Order $record): bool => $record?->region_id === null)
+                    ->visible(fn (?Order $record): bool => $record?->region_id === null)
                     ->live()
                     ->afterStateUpdated(function ($state, Forms\Set $set): void {
                         $package = JokiPackage::query()->find($state);
@@ -148,9 +151,9 @@ class OrderResource extends Resource
                     ->label('Pengguna')
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('package.name')
+                Tables\Columns\TextColumn::make('layanan')
                     ->label('Paket')
-                    ->searchable()
+                    ->state(fn (Order $record): string => $record->display_name)
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('booster.name')
                     ->label('Booster')
@@ -160,8 +163,8 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn (OrderStatus $state): string => $state->label())
-                    ->color(fn (OrderStatus $state): string => static::statusColor($state))
+                    ->formatStateUsing(fn (OrderStatus $state, Order $record): string => $record->awaitingAdmin() ? 'Menunggu Admin' : $state->label())
+                    ->color(fn (OrderStatus $state, Order $record): string => $record->awaitingAdmin() ? 'gray' : static::statusColor($state))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label('Total')
@@ -197,6 +200,49 @@ class OrderResource extends Resource
                         ->when($data['sampai'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))),
             ])
             ->actions([
+                Tables\Actions\Action::make('setujuiExplore')
+                    ->label('Setujui')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Order $record): bool => $record->awaitingAdmin())
+                    ->modalHeading(fn (Order $record): string => 'Setujui ' . $record->order_no)
+                    ->modalDescription('Pengguna akan menerima tombol Bayar Sekarang di chat.')
+                    ->fillForm(fn (Order $record): array => ['total' => (int) $record->total_amount])
+                    ->form([
+                        Forms\Components\Placeholder::make('rincian')
+                            ->label('Rincian')
+                            ->content(fn (Order $record): string => $record->exploreItems
+                                ->map(fn ($item): string => $item->area_name . ($item->progress === null ? '' : ' ' . $item->progress . '% → 100%') . ' (Rp ' . number_format((int) $item->price, 0, ',', '.') . ')')
+                                ->implode(', ')),
+                        Forms\Components\TextInput::make('total')
+                            ->label('Total yang ditagih')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->minValue(1000)
+                            ->required(),
+                        Forms\Components\Textarea::make('note')
+                            ->label('Catatan untuk pengguna')
+                            ->rows(2),
+                    ])
+                    ->action(function (Order $record, array $data): void {
+                        app(ExploreApproval::class)->approve($record, (int) $data['total'], (int) Auth::id(), $data['note'] ?? null);
+                        Notification::make()->title('Pesanan disetujui')->success()->send();
+                    }),
+                Tables\Actions\Action::make('tolakExplore')
+                    ->label('Tolak')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->visible(fn (Order $record): bool => $record->awaitingAdmin())
+                    ->form([
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan')
+                            ->required()
+                            ->rows(2),
+                    ])
+                    ->action(function (Order $record, array $data): void {
+                        app(ExploreApproval::class)->reject($record, (string) $data['reason'], (int) Auth::id());
+                        Notification::make()->title('Pesanan ditolak')->danger()->send();
+                    }),
                 Tables\Actions\Action::make('lihatKredensial')
                     ->label('Lihat kredensial')
                     ->icon('heroicon-o-eye')

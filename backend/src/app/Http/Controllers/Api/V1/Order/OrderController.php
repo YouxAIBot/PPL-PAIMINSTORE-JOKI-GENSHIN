@@ -68,7 +68,7 @@ class OrderController extends Controller
     public function show(Request $request, string $orderNo): OrderResource
     {
         $order = $request->user()->orders()->where('order_no', $orderNo)
-            ->with(['package:id,name', 'gameAccount', 'latestPayment'])->firstOrFail();
+            ->with(['package:id,name', 'gameAccount', 'latestPayment', 'exploreItems'])->firstOrFail();
 
         return new OrderResource($order);
     }

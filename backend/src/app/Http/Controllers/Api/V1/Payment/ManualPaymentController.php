@@ -36,6 +36,9 @@ class ManualPaymentController extends Controller
         if ($order->status !== OrderStatus::PendingPayment) {
             throw ValidationException::withMessages(['order' => 'Pesanan tidak menunggu pembayaran']);
         }
+        if ($order->awaitingAdmin()) {
+            throw ValidationException::withMessages(['order' => 'Pesanan masih menunggu persetujuan admin']);
+        }
 
         $alreadyPending = $order->payments()
             ->where('method', PaymentMethod::Manual->value)

@@ -60,8 +60,8 @@ void main() {
 
   test('antrian tiruan: posisi dan estimasi', () async {
     final repo = FakeOrderRepository(FakeCatalogRepository());
-    final a = await _buat(repo, 1);
-    final b = await _buat(repo, 2);
+    final a = await _buat(repo, 9);
+    final b = await _buat(repo, 10);
     await repo.markPaid(a.orderNo);
     await repo.markPaid(b.orderNo);
     final qa = await repo.queue(a.orderNo);

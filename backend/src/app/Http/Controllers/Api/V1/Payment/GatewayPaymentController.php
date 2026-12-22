@@ -20,6 +20,9 @@ class GatewayPaymentController extends Controller
         if ($order->status !== OrderStatus::PendingPayment) {
             throw ValidationException::withMessages(['order' => ['Pesanan tidak menunggu pembayaran.']]);
         }
+        if ($order->awaitingAdmin()) {
+            throw ValidationException::withMessages(['order' => 'Pesanan masih menunggu persetujuan admin']);
+        }
 
         $this->gateway->assertConfigured();
 

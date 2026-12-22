@@ -31,6 +31,11 @@ class Order extends Model
         'paid_at',
         'started_at',
         'completed_at',
+        'service_name',
+        'region_id',
+        'explore_mode',
+        'requires_approval',
+        'approved_at',
     ];
 
     protected function casts(): array
@@ -44,7 +49,57 @@ class Order extends Model
             'paid_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'requires_approval' => 'boolean',
+            'approved_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Order Explore yang belum disetujui admin: belum boleh dibayar.
+     */
+    public function awaitingAdmin(): bool
+    {
+        return $this->requires_approval
+            && $this->approved_at === null
+            && $this->status === OrderStatus::PendingPayment;
+    }
+
+    /**
+     * Status untuk aplikasi Mobile: awaiting_admin saat menunggu persetujuan admin.
+     */
+    public function apiStatus(): string
+    {
+        return $this->awaitingAdmin() ? 'awaiting_admin' : $this->status->value;
+    }
+
+    /**
+     * Batas waktu bayar: 24 jam sejak disetujui admin (Explore) atau sejak dibuat.
+     */
+    public function paymentDeadline(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->status !== OrderStatus::PendingPayment || $this->awaitingAdmin()) {
+            return null;
+        }
+
+        return ($this->approved_at ?? $this->created_at)?->copy()->addHours(24);
+    }
+
+    /**
+     * Nama layanan: nama paket, atau nama layanan Explore jika tanpa paket.
+     */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->package?->name ?? $this->service_name ?? 'Layanan dihapus';
+    }
+
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(ExploreRegion::class, 'region_id');
+    }
+
+    public function exploreItems(): HasMany
+    {
+        return $this->hasMany(OrderExploreItem::class, 'order_id')->orderBy('id');
     }
 
     /** Pengguna (customer) pemilik order. */

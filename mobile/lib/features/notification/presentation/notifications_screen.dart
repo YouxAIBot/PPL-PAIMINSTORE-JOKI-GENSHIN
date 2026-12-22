@@ -37,7 +37,7 @@ class NotificationsScreen extends ConsumerWidget {
       } catch (_) {}
     }
     if (n.orderNo != null && context.mounted) {
-      context.push('/orders/${n.orderNo}/wait');
+      context.push('/orders/${Uri.encodeComponent(n.orderNo!)}');
     }
   }
 
