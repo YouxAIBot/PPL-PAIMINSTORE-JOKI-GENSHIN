@@ -52,6 +52,10 @@ class OrderResource extends JsonResource
             'created_at' => $this->created_at?->toIso8601String(),
             'uid' => $this->gameAccount?->uid,
             'server' => $this->gameAccount?->server?->value,
+            'review' => $this->whenLoaded('review', fn (): ?array => $this->review ? [
+                'rating' => $this->review->rating,
+                'comment' => $this->review->comment,
+            ] : null, null),
             'payment' => $latestPayment ? [
                 'method' => $latestPayment->method->value,
                 'status' => $latestPayment->status->value,

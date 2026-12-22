@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/auth/presentation/verify_email_screen.dart';
 import '../../features/catalog/presentation/home_screen.dart';
 import '../../features/catalog/presentation/package_detail_screen.dart';
 import '../../features/catalog/presentation/package_list_screen.dart';
@@ -9,6 +11,7 @@ import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/explore/data/explore_models.dart';
 import '../../features/explore/presentation/explore_order_screen.dart';
 import '../../features/explore/presentation/explore_regions_screen.dart';
+import '../../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../../features/notification/presentation/notifications_screen.dart';
 import '../../features/order/presentation/order_entry_screen.dart';
 import '../../features/order/presentation/order_form_screen.dart';
@@ -25,13 +28,27 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     redirect: (context, state) async {
       final logged = await ref.read(authRepositoryProvider).hasSession();
-      final atAuth = state.matchedLocation == '/auth';
+      final atAuth = state.matchedLocation.startsWith('/auth');
       if (!logged && !atAuth) return '/auth';
       if (logged && atAuth) return '/home';
       return null;
     },
     routes: [
       GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()),
+      GoRoute(
+        path: '/auth/verify',
+        redirect: (_, s) => s.extra is String ? null : '/auth',
+        builder: (_, s) => VerifyEmailScreen(email: s.extra! as String),
+      ),
+      GoRoute(
+        path: '/auth/forgot',
+        builder: (_, s) =>
+            ForgotPasswordScreen(email: s.extra is String ? s.extra! as String : ''),
+      ),
+      GoRoute(
+        path: '/leaderboard',
+        builder: (_, _) => const LeaderboardScreen(),
+      ),
       GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
       GoRoute(
         path: '/category/:slug',

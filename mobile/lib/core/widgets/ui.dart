@@ -156,6 +156,27 @@ class AppLogo extends StatelessWidget {
   }
 }
 
+class ProfileAvatar extends StatelessWidget {
+  final String? url;
+  final double size;
+  const ProfileAvatar({super.key, required this.url, this.size = 72});
+
+  @override
+  Widget build(BuildContext context) {
+    final u = url;
+    if (u == null) return AppLogo(size: size);
+    return ClipOval(
+      child: Image.network(
+        u,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => AppLogo(size: size),
+      ),
+    );
+  }
+}
+
 class FieldLabel extends StatelessWidget {
   final String text;
   final Widget? trailing;

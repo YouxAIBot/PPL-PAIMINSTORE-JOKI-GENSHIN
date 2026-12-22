@@ -122,7 +122,7 @@ class ApiNotificationRepository implements NotificationRepository {
 }
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   return useFake
       ? FakeNotificationRepository()
       : ApiNotificationRepository(ref.read(dioProvider));

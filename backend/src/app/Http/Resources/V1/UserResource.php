@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Services\Storage\PublicUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,7 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'role' => $this->role->value,
-            'avatar_url' => $this->avatar_url,
+            'avatar_url' => PublicUrl::for($this->avatarLink(), $request),
             'show_on_leaderboard' => $this->show_on_leaderboard,
         ];
     }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/validators.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/feedback.dart';
 import '../data/profile_repository.dart';
 import '../../../core/widgets/ui.dart';
 
@@ -36,12 +38,34 @@ class _EditFormState extends ConsumerState<_EditForm> {
   late final _name = TextEditingController(text: widget.profile.name);
   late final _email = TextEditingController(text: widget.profile.email);
   bool _loading = false;
+  bool _uploading = false;
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 80,
+    );
+    if (file == null || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      await ref.read(profileRepositoryProvider).updateAvatar(file.path);
+      if (!mounted) return;
+      ref.invalidate(profileProvider);
+      showSnack(context, 'Foto profil diperbarui');
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   Future<void> _save() async {
@@ -56,11 +80,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Profil disimpan')));
       context.pop();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Gagal menyimpan profil')));
-      }
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -75,6 +96,12 @@ class _EditFormState extends ConsumerState<_EditForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Center(child: ProfileAvatar(url: widget.profile.avatarUrl, size: 96)),
+            TextButton(
+              onPressed: _uploading ? null : _pickPhoto,
+              child: Text(_uploading ? 'Mengunggah...' : 'Ganti Foto'),
+            ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _name,
               decoration: const InputDecoration(labelText: 'Nama'),

@@ -425,3 +425,15 @@ it('menyimpan dan menghapus token perangkat pengguna', function () {
         'token' => 'device-token-test-1',
     ]);
 });
+
+it('estimasi antrean menjumlahkan jam order di depan dibagi booster aktif', function () {
+    User::factory()->count(2)->create(['role' => 'booster', 'status' => 'active']);
+    $ahead = ['status' => OrderStatus::Queued, 'paid_at' => now()->subHours(2)];
+    iterationTwoApiOrder(User::factory()->create(), ['est_hours_snapshot' => 10] + $ahead);
+    iterationTwoApiOrder(User::factory()->create(), ['est_hours_snapshot' => 5] + $ahead);
+    $mine = iterationTwoApiOrder($this->user, ['status' => OrderStatus::Queued, 'paid_at' => now(), 'est_hours_snapshot' => 99]);
+
+    $this->getJson("/api/v1/orders/{$mine->order_no}/queue")
+        ->assertJsonPath('data.orders_ahead', 2)
+        ->assertJsonPath('data.estimate_hours', 8);
+});

@@ -97,6 +97,33 @@ Panel admin memakai alamat `beckend.test`. Tambahkan baris ini di `C:\Windows\Sy
 
 Browser akan memperingatkan sertifikat karena dibuat sendiri. Pilih lanjutkan.
 
+## Verifikasi email lewat Gmail
+
+Isi di `src/.env`, lalu jalankan `docker compose exec php php artisan config:clear`:
+
+```
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=alamat@gmail.com
+MAIL_PASSWORD=apppassword16huruf
+MAIL_FROM_ADDRESS=alamat@gmail.com
+MAIL_FROM_NAME=Paiminstore
+```
+
+`MAIL_PASSWORD` adalah App Password dari https://myaccount.google.com/apppasswords, bukan password Gmail. Verifikasi 2 Langkah harus aktif. Dengan `MAIL_MAILER=log`, kode hanya ditulis ke `src/storage/logs/laravel.log`.
+
+## Cadangan database
+
+Container `backup` menyimpan cadangan ke `backend/backups/` saat dinyalakan dan tiap 24 jam. Cadangan lebih dari 14 hari dihapus. Folder ini tidak ikut ke git karena berisi data pelanggan.
+
+Memulihkan (data sekarang akan ditimpa, ganti nama file dan nama database):
+
+```powershell
+docker compose exec backup sh -c "gunzip -c /backups/NAMA-FILE.sql.gz | psql"
+```
+
 ## Akun dari seeder
 
 Semua password `password`. Ganti sebelum dipakai di luar laptop sendiri.
@@ -115,8 +142,12 @@ Semua jawaban JSON. Bentuk data: `{"data": ...}`. Kesalahan validasi: 422 dengan
 
 | Metode | Path | Auth | Fungsi |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | - | Daftar (name, email, password, password_confirmation) |
-| POST | `/auth/login` | - | Login, dijawab `data.token` dan `data.user` |
+| POST | `/auth/register` | - | Daftar (name, email, password, password_confirmation), lalu kode 6 digit dikirim ke email |
+| POST | `/auth/email/verify` | - | Verifikasi (email, code), dijawab `data.token` dan `data.user` |
+| POST | `/auth/email/resend` | - | Kirim ulang kode (email), jeda 60 detik |
+| POST | `/auth/login` | - | Login, dijawab `data.token` dan `data.user`. Email belum diverifikasi: 403 dengan `code: email_unverified` |
+| POST | `/auth/password/forgot` | - | Kirim kode reset password ke email |
+| POST | `/auth/password/reset` | - | Password baru (email, code, password, password_confirmation) |
 | POST | `/auth/logout` | Bearer | Cabut token yang dipakai |
 | GET | `/me` | Bearer | Profil |
 | PATCH | `/me` | Bearer | Ubah name dan email |
@@ -181,7 +212,7 @@ docker compose exec php php artisan midtrans:configure --ping
 6. Jalankan Mobile dengan API asli (bukan data tiruan):
 
 ```powershell
-flutter run --dart-define=USE_FAKE=false --dart-define=API_URL=http://10.0.2.2:8000/api/v1
+flutter run
 ```
 
 7. Uji alur: buat order, pilih **Pembayaran Otomatis (Midtrans)**, bayar lewat simulator Sandbox, lalu pastikan pembayaran berubah menjadi `paid` dan order menjadi `queued`. Setiap notifikasi webhook yang mengubah status dicatat di tabel `activity_logs`.

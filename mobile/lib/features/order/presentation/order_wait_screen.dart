@@ -10,6 +10,7 @@ import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/order_repository.dart';
 import '../data/order_status.dart';
+import 'review_card.dart';
 
 class OrderWaitScreen extends ConsumerStatefulWidget {
   final String orderNo;
@@ -89,6 +90,10 @@ class _OrderWaitScreenState extends ConsumerState<OrderWaitScreen> {
                   )
                 else
                   _Steps(order: o, queue: queue),
+                if (o.status == 'completed') ...[
+                  const SizedBox(height: 12),
+                  ReviewCard(order: o),
+                ],
                 if (o.hasInvoice) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

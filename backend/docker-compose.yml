@@ -44,6 +44,37 @@ services:
       POSTGRES_PASSWORD: secret
     volumes:
       - pgdata:/var/lib/postgresql/data
+  # Cadangan database tiap hari ke backend/backups, yang lebih dari 14 hari dihapus (FS-07, NF-13)
+  backup:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}_backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: secret
+      PGDATABASE: ${PROJECT_NAME}
+      TZ: Asia/Jakarta
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          file="/backups/$$PGDATABASE-$$(date +%Y%m%d-%H%M%S).sql.gz"
+          if pg_dump --clean --if-exists > /tmp/dump.sql && gzip -c /tmp/dump.sql > "$$file"; then
+            echo "Backup tersimpan: $$file"
+            find /backups -name '*.sql.gz' -mtime +14 -delete
+          else
+            echo "Backup GAGAL"
+            rm -f "$$file"
+          fi
+          rm -f /tmp/dump.sql
+          sleep 86400
+        done
 
 volumes:
   pgdata:

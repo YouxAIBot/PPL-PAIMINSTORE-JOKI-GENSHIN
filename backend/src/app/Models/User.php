@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -101,10 +102,20 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $this->hasMany(ActivityLog::class, 'actor_id');
     }
 
+    /** Foto dari panel tersimpan sebagai path, foto dari aplikasi sebagai URL lengkap. */
+    public function avatarLink(): ?string
+    {
+        if (! $this->avatar_url || str_starts_with($this->avatar_url, 'http')) {
+            return $this->avatar_url ?: null;
+        }
+
+        return Storage::disk('public')->url($this->avatar_url);
+    }
+
     public function getFilamentAvatarUrl(): ?string
     {
         if ($this->avatar_url) {
-            return asset('storage/' . $this->avatar_url);
+            return $this->avatarLink();
         } else {
             $hash = md5(strtolower(trim($this->email)));
 

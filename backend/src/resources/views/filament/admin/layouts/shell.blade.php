@@ -1,10 +1,13 @@
 @php
     use App\Filament\Admin\Pages\Dashboard;
+    use App\Filament\Admin\Pages\Leaderboard;
     use App\Filament\Admin\Pages\Report;
     use App\Filament\Admin\Resources\ActivityLogResource;
     use App\Filament\Admin\Resources\ConversationResource;
+    use App\Filament\Admin\Resources\ExploreRegionResource;
     use App\Filament\Admin\Resources\JokiPackageResource;
     use App\Filament\Admin\Resources\PaymentResource;
+    use App\Filament\Admin\Resources\ReviewResource;
     use App\Filament\Admin\Resources\UserResource;
 
     $current = url()->current();
@@ -12,10 +15,13 @@
     $nav = [
         ['label' => 'Order & Prioritas Antrian', 'url' => Dashboard::getUrl(), 'active' => $current === Dashboard::getUrl()],
         ['label' => 'Katalog & Paket Joki', 'url' => JokiPackageResource::getUrl(), 'active' => $is(JokiPackageResource::getUrl())],
+        ['label' => 'Wilayah Explore', 'url' => ExploreRegionResource::getUrl(), 'active' => $is(ExploreRegionResource::getUrl())],
         ['label' => 'Verifikasi Transfer & Refund', 'url' => PaymentResource::getUrl(), 'active' => $is(PaymentResource::getUrl())],
         ['label' => 'Inbox Chat Pelanggan', 'url' => ConversationResource::getUrl(), 'active' => $is(ConversationResource::getUrl())],
+        ['label' => 'Review Pelanggan', 'url' => ReviewResource::getUrl(), 'active' => $is(ReviewResource::getUrl())],
         ['label' => 'Laporan Keuangan Mingguan', 'url' => Report::getUrl(), 'active' => $is(Report::getUrl())],
-        ['label' => 'Kelola Pengguna & Leaderboard', 'url' => UserResource::getUrl(), 'active' => $is(UserResource::getUrl())],
+        ['label' => 'Leaderboard', 'url' => Leaderboard::getUrl(), 'active' => $is(Leaderboard::getUrl())],
+        ['label' => 'Kelola Pengguna', 'url' => UserResource::getUrl(), 'active' => $is(UserResource::getUrl())],
         ['label' => 'Log Audit Kredensial', 'url' => ActivityLogResource::getUrl(), 'active' => $is(ActivityLogResource::getUrl())],
     ];
 @endphp

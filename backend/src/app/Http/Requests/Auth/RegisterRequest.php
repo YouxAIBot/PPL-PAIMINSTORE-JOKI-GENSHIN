@@ -29,7 +29,7 @@ class RegisterRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.unique' => 'Email sudah terdaftar',
+            'email.unique' => 'Email sudah terdaftar, silakan masuk',
             'password.min' => 'Password minimal 8 karakter',
             'password.confirmed' => 'Konfirmasi password tidak sama',
         ];

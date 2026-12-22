@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/async_view.dart';
-import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/ui.dart';
 import '../../notification/presentation/notifications_screen.dart';
 import '../../profile/data/profile_repository.dart';
@@ -82,8 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SurfaceCard(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                onTap: () => showSnack(
-                    context, 'Leaderboard hadir di pembaruan berikutnya.'),
+                onTap: () => context.push('/leaderboard'),
                 child: const Row(
                   children: [
                     CircleAvatar(
@@ -104,12 +102,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                           Text(
-                            'Segera hadir',
+                            'Lihat peringkat pelanggan',
                             style: TextStyle(color: AppColors.textMuted),
                           ),
                         ],
                       ),
                     ),
+                    Icon(Icons.chevron_right, color: AppColors.textMuted),
                   ],
                 ),
               ),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Services\Storage\PublicUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,7 @@ class MessageResource extends JsonResource
                 'status' => $this->order->apiStatus(),
                 'total_amount' => (int) $this->order->total_amount,
             ] : null,
-            'attachment_url' => $this->attachment_url,
+            'attachment_url' => PublicUrl::for($this->attachment_url, $request),
             'created_at' => $this->created_at?->toIso8601String(),
             'read_at' => $this->read_at?->toIso8601String(),
         ];

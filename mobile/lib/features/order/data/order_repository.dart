@@ -19,6 +19,8 @@ class Order {
   final String? uid;
   final String? server;
   final DateTime? createdAt;
+  final int? reviewRating;
+  final String? reviewComment;
 
   const Order({
     required this.orderNo,
@@ -32,6 +34,8 @@ class Order {
     this.uid,
     this.server,
     this.createdAt,
+    this.reviewRating,
+    this.reviewComment,
   });
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -50,6 +54,8 @@ class Order {
         createdAt: j['created_at'] == null
             ? null
             : DateTime.parse(j['created_at']).toLocal(),
+        reviewRating: (j['review']?['rating'] as num?)?.toInt(),
+        reviewComment: j['review']?['comment'],
       );
 
   bool get awaitingAdmin => status == 'awaiting_admin';
@@ -77,6 +83,8 @@ class Order {
     DateTime? expiresAt,
     String? paymentMethod,
     String? paymentStatus,
+    int? reviewRating,
+    String? reviewComment,
   }) =>
       Order(
         orderNo: orderNo,
@@ -90,6 +98,8 @@ class Order {
         uid: uid,
         server: server,
         createdAt: createdAt,
+        reviewRating: reviewRating ?? this.reviewRating,
+        reviewComment: reviewComment ?? this.reviewComment,
       );
 }
 
@@ -131,6 +141,7 @@ abstract class OrderRepository {
   Future<Order> detail(String orderNo);
   Future<QueueInfo> queue(String orderNo);
   Future<String> invoiceLink(String orderNo);
+  Future<void> review(String orderNo, int rating, String? comment);
   Future<Order> createExplore({
     required ExploreSelection selection,
     required String uid,
@@ -255,6 +266,25 @@ class FakeOrderRepository implements OrderRepository {
     throw Exception('Invoice tersedia setelah aplikasi tersambung ke server');
   }
 
+  @override
+  Future<void> review(String orderNo, int rating, String? comment) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    final i = _orders.indexWhere((o) => o.orderNo == orderNo);
+    if (i < 0 || _orders[i].status != 'completed') {
+      throw Exception('Ulasan hanya bisa diberikan setelah pesanan selesai');
+    }
+    if (_orders[i].reviewRating != null) {
+      throw Exception('Pesanan ini sudah diberi ulasan');
+    }
+    _orders[i] =
+        _orders[i].copyWith(reviewRating: rating, reviewComment: comment);
+  }
+
+  void complete(String orderNo) {
+    final i = _orders.indexWhere((o) => o.orderNo == orderNo);
+    if (i >= 0) _orders[i] = _orders[i].copyWith(status: 'completed');
+  }
+
   Future<void> markPaid(String orderNo) async {
     final i = _orders.indexWhere((o) => o.orderNo == orderNo);
     if (i < 0 || _orders[i].status != 'pending_payment') return;
@@ -331,6 +361,13 @@ class ApiOrderRepository implements OrderRepository {
       });
 
   @override
+  Future<void> review(String orderNo, int rating, String? comment) =>
+      guard(() async {
+        await dio.post('/orders/$orderNo/review',
+            data: {'rating': rating, 'comment': ?comment});
+      });
+
+  @override
   Future<Order> createExplore({
     required ExploreSelection selection,
     required String uid,
@@ -364,7 +401,7 @@ class ApiOrderRepository implements OrderRepository {
 }
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   if (!useFake) return ApiOrderRepository(ref.read(dioProvider));
   final chat = ref.read(chatRepositoryProvider);
   final notifications = ref.read(notificationRepositoryProvider);

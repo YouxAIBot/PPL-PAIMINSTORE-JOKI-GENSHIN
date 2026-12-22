@@ -201,7 +201,7 @@ class ApiChatRepository implements ChatRepository {
 }
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   return useFake ? FakeChatRepository() : ApiChatRepository(ref.read(dioProvider));
 });
 

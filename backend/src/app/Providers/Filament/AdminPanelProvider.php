@@ -73,7 +73,7 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-chart-bar')
                     ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.laporan-keuangan'))
                     ->sort(5),
-                NavigationItem::make('Kelola Pengguna & Leaderboard')
+                NavigationItem::make('Kelola Pengguna')
                     ->url(\App\Filament\Admin\Resources\UserResource::getUrl())
                     ->icon('heroicon-o-users')
                     ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.users.*'))
@@ -88,6 +88,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 \App\Filament\Admin\Pages\Dashboard::class,
                 \App\Filament\Admin\Pages\Report::class,
+                \App\Filament\Admin\Pages\Leaderboard::class,
             ])
             ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\\Filament\\Admin\\Clusters')
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')

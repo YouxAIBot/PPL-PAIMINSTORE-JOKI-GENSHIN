@@ -85,6 +85,6 @@ class ApiCatalogRepository implements CatalogRepository {
 }
 
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   return useFake ? FakeCatalogRepository() : ApiCatalogRepository(ref.read(dioProvider));
 });

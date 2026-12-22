@@ -118,7 +118,7 @@ class ApiExploreRepository implements ExploreRepository {
 }
 
 final exploreRepositoryProvider = Provider<ExploreRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   return useFake
       ? FakeExploreRepository()
       : ApiExploreRepository(ref.read(dioProvider));

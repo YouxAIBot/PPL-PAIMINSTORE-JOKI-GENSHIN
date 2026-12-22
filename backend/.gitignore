@@ -5,6 +5,8 @@ src/node_modules/
 .idea/
 .vscode/
 .DS_Store
+# Cadangan database berisi data pelanggan
+backups/
 # Environment files
 .env
 src/.env

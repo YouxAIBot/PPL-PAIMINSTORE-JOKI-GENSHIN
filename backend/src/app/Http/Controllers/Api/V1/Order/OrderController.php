@@ -21,7 +21,7 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         $orders = $request->user()->orders()
-            ->with(['package:id,name', 'gameAccount', 'latestPayment'])
+            ->with(['package:id,name', 'gameAccount', 'latestPayment', 'review'])
             ->latest('id')->paginate(20);
 
         return OrderResource::collection($orders);
@@ -68,7 +68,7 @@ class OrderController extends Controller
     public function show(Request $request, string $orderNo): OrderResource
     {
         $order = $request->user()->orders()->where('order_no', $orderNo)
-            ->with(['package:id,name', 'gameAccount', 'latestPayment', 'exploreItems'])->firstOrFail();
+            ->with(['package:id,name', 'gameAccount', 'latestPayment', 'exploreItems', 'review'])->firstOrFail();
 
         return new OrderResource($order);
     }
@@ -78,17 +78,20 @@ class OrderController extends Controller
         $order = $request->user()->orders()->where('order_no', $orderNo)->firstOrFail();
         $position = null;
         $ahead = 0;
+        $hoursAhead = 0;
         $activeBoosters = User::query()->where('role', 'booster')->where('status', 'active')->count();
 
         if ($order->status === OrderStatus::Queued) {
-            $ahead = Order::query()->where('status', OrderStatus::Queued)
+            $ordersAhead = Order::query()->where('status', OrderStatus::Queued)
                 ->where(function ($query) use ($order): void {
                     $query->where('queue_priority', '>', $order->queue_priority)
                         ->orWhere(function ($query) use ($order): void {
                             $query->where('queue_priority', $order->queue_priority)
                                 ->where('paid_at', '<', $order->paid_at);
                         });
-                })->count();
+                });
+            $ahead = $ordersAhead->count();
+            $hoursAhead = (int) $ordersAhead->sum('est_hours_snapshot');
             $position = $ahead + 1;
         }
 
@@ -99,7 +102,7 @@ class OrderController extends Controller
             'active_boosters' => $activeBoosters,
             'estimate_hours' => $position === null || $activeBoosters < 1
                 ? null
-                : (int) ceil($ahead * (int) $order->est_hours_snapshot / $activeBoosters),
+                : (int) ceil($hoursAhead / $activeBoosters),
         ]]);
     }
 }

@@ -25,5 +25,9 @@ class UserSeeder extends Seeder
             ['name' => 'User Account', 'password' => Hash::make('password'), 'role' => 'customer']
         );
         $user->assignRole('user');
+
+        User::whereIn('email', ['admin@admin.com', 'user@admin.com'])
+            ->whereNull('email_verified_at')
+            ->update(['email_verified_at' => now()]);
     }
 }

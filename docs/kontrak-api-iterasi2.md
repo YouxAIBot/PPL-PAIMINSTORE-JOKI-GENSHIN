@@ -175,3 +175,34 @@ Aturan validasi (422): daerah harus milik wilayah itu dan aktif, tidak boleh dob
 - `GET /chat/messages` tanpa `after_id` sekarang mengembalikan 50 pesan **terbaru** (urut lama → baru). Sebelumnya yang terambil 50 pesan terlama.
 
 Catatan: API FastAPI (`backend/api`) belum mendukung fitur ini.
+
+## 9. Verifikasi email
+
+Pelanggan wajib memverifikasi email sebelum mendapat token. Akun booster dan admin dibuat admin, jadi tidak perlu.
+
+| Metode | Path | Isi | Jawaban |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | seperti sebelumnya | 201, lalu kode 6 digit dikirim ke email. Tidak ada token |
+| POST | `/auth/email/verify` | `email`, `code`, `device_name?` | 200 `{"data": {"token", "user"}}`. Kode salah atau kedaluwarsa: 422 `errors.code` |
+| POST | `/auth/email/resend` | `email` | Selalu 200, terdaftar atau tidak |
+| POST | `/auth/login` | seperti sebelumnya | Belum diverifikasi: 403 `{"code": "email_unverified", "message"}`, dan kode dikirim otomatis |
+
+Kode berlaku 10 menit, terkunci setelah 5 kali salah, jeda kirim ulang 60 detik, paling banyak 5 kode per jam per akun. Yang disimpan di tabel `email_verification_codes` hanya hash-nya.
+
+Catatan: API FastAPI (`backend/api`) belum mendukung verifikasi ini.
+
+## 10. Reset password, ulasan, leaderboard, dan foto profil
+
+| Metode | Path | Isi | Jawaban |
+| --- | --- | --- | --- |
+| POST | `/auth/password/forgot` | `email` | Selalu 200, terdaftar atau tidak. Kode dikirim ke email pelanggan aktif |
+| POST | `/auth/password/reset` | `email`, `code`, `password`, `password_confirmation` | 200. Semua token dicabut. Kode salah atau kedaluwarsa: 422 `errors.code` |
+| POST | `/orders/{no}/review` | `rating` (1-5), `comment?` (maks 1000) | 201. Pesanan belum selesai atau sudah diulas: 422 |
+| GET | `/leaderboard?period=` | `all` (default), `monthly`, `weekly` | `{"data": {"period", "items": [{"rank","name","total_spent","order_count","is_me"}], "me"}}`, paling banyak 50 baris |
+| PUT | `/me/leaderboard` | `show` (boolean) | `{"data": {"show_on_leaderboard"}}` |
+| POST | `/me/avatar` | multipart `avatar` (JPG, PNG, WEBP, maks 2 MB) | Data profil terbaru |
+
+- `OrderResource` punya field baru `review: {"rating", "comment"} | null`.
+- Leaderboard menghitung pesanan `completed` dikurangi refund, sejak reset terakhir dari panel. Nama pengguna yang memilih anonim dikirim sebagai `Anonim`.
+- `attachment_url` chat dan `avatar_url` memakai alamat server yang dipakai aplikasi, bukan `APP_URL`.
+- Aturan kode reset sama dengan kode verifikasi email (bagian 9).

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_nav_bar.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../order/data/order_repository.dart';
@@ -33,6 +34,19 @@ class ProfileScreen extends ConsumerWidget {
     if (ok != true) return;
     await ref.read(authRepositoryProvider).logout();
     if (context.mounted) context.go('/auth');
+  }
+
+  Future<void> _setVisibility(
+    BuildContext context,
+    WidgetRef ref,
+    bool show,
+  ) async {
+    try {
+      await ref.read(profileRepositoryProvider).setLeaderboardVisibility(show);
+      ref.invalidate(profileProvider);
+    } catch (e) {
+      if (context.mounted) showSnack(context, errorText(e));
+    }
   }
 
   Widget _row(String title, {VoidCallback? onTap, Color? color}) {
@@ -80,7 +94,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const AppLogo(size: 72),
+                    ProfileAvatar(url: p.avatarUrl),
                     const SizedBox(width: 18),
                     Expanded(
                       child: Column(
@@ -125,6 +139,25 @@ class ProfileScreen extends ConsumerWidget {
                     const Divider(),
                     _row('Ganti Password',
                         onTap: () => context.push('/profile/password')),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      title: const Text(
+                        'Tampilkan nama di leaderboard',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        p.showOnLeaderboard
+                            ? 'Nama kamu terlihat pelanggan lain'
+                            : 'Kamu tampil sebagai Anonim',
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                      value: p.showOnLeaderboard,
+                      onChanged: (v) => _setVisibility(context, ref, v),
+                    ),
                     const Divider(),
                     _row('Keluar Akun',
                         color: AppColors.danger,

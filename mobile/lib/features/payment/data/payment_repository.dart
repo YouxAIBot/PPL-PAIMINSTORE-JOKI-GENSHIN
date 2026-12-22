@@ -126,7 +126,7 @@ class ApiPaymentRepository implements PaymentRepository {
 }
 
 final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   if (!useFake) return ApiPaymentRepository(ref.read(dioProvider));
   final notifications = ref.read(notificationRepositoryProvider);
   return FakePaymentRepository(

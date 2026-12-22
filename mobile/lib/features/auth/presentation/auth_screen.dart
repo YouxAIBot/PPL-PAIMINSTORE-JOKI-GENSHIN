@@ -42,6 +42,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     });
   }
 
+  void _openVerify(String email) =>
+      context.push('/auth/verify', extra: email);
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -53,13 +56,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (_isRegister) {
         await repo.register(_name.text.trim(), _email.text.trim(), _pass.text);
         if (!mounted) return;
-        showSnack(context, 'Akun dibuat. Cek email untuk verifikasi, lalu masuk.');
         _switch(0);
+        _openVerify(_email.text.trim());
       } else {
         await repo.login(_email.text.trim(), _pass.text);
         if (!mounted) return;
         context.go('/home');
       }
+    } on EmailUnverifiedException {
+      if (mounted) _openVerify(_email.text.trim());
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     } finally {
@@ -150,8 +155,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         trailing: _isRegister
                             ? null
                             : GestureDetector(
-                                onTap: () => showSnack(context,
-                                    'Lupa password belum tersedia. Hubungi admin Paiminstore.'),
+                                onTap: () => context.push(
+                                  '/auth/forgot',
+                                  extra: _email.text.trim(),
+                                ),
                                 child: const Text(
                                   'Lupa password?',
                                   style: TextStyle(
@@ -175,20 +182,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                         ),
                         validator: validatePassword,
-                      ),
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(32),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: const Text(
-                          'Tautan verifikasi email otomatis dikirim saat daftar.',
-                          style: TextStyle(color: AppColors.textMuted),
-                        ),
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 16),

@@ -1,3 +1,10 @@
+@php
+    $start = $report->start;
+    $end = $report->end;
+    $payments = $report->payments();
+    $revenue = $report->revenue();
+    $counts = $report->counts();
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -10,7 +17,7 @@
         h1 { margin: 0 0 4px; font-size: 20px; }
         .muted { color: #8a94a6; margin: 0 0 20px; }
         .summary { display: flex; gap: 24px; margin-bottom: 20px; }
-        .summary div { border: 1px solid #e7eaf0; border-radius: 8px; padding: 10px 14px; min-width: 180px; }
+        .summary div { border: 1px solid #e7eaf0; border-radius: 8px; padding: 10px 14px; min-width: 120px; }
         .summary span { display: block; color: #8a94a6; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
         .summary strong { font-size: 16px; }
         table { width: 100%; border-collapse: collapse; }
@@ -34,10 +41,24 @@
     <p class="muted">Periode {{ $start->translatedFormat('d M Y') }} &ndash; {{ $end->translatedFormat('d M Y') }}</p>
 
     <div class="summary">
-        <div><span>Total Transaksi Lunas</span><strong>{{ $payments->count() }} Transaksi</strong></div>
         <div><span>Pendapatan Bersih</span><strong>Rp {{ number_format($revenue, 0, ',', '.') }}</strong></div>
-        <div><span>Rata-rata per Transaksi</span><strong>Rp {{ number_format($payments->count() ? $revenue / $payments->count() : 0, 0, ',', '.') }}</strong></div>
+        <div><span>Transaksi Sukses</span><strong>{{ $counts['success'] }}</strong></div>
+        <div><span>Transaksi Gagal</span><strong>{{ $counts['failed'] }}</strong></div>
+        <div><span>Transaksi Refund</span><strong>{{ $counts['refunded'] }}</strong></div>
     </div>
+
+    <table style="margin-bottom:20px">
+        <thead><tr><th>Jenis Joki</th><th>Transaksi</th><th>Pendapatan Bersih</th></tr></thead>
+        <tbody>
+            @foreach ($report->breakdown() as $name => $item)
+                <tr>
+                    <td>{{ $name }}</td>
+                    <td>{{ $item['count'] }}</td>
+                    <td class="num">Rp {{ number_format($item['revenue'], 0, ',', '.') }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
 
     @if ($payments->isEmpty())
         <div class="empty">Belum ada pembayaran lunas minggu ini.</div>

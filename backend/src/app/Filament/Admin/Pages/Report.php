@@ -2,13 +2,12 @@
 
 namespace App\Filament\Admin\Pages;
 
-use App\Enums\PaymentStatus;
-use App\Models\Payment;
+use App\Services\Report\WeeklyReport;
 use Filament\Pages\Page;
 use Filament\Panel;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Livewire\Attributes\Url;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 
@@ -20,24 +19,25 @@ class Report extends Page
 
     protected static ?string $navigationLabel = 'Laporan Keuangan Mingguan';
 
+    protected static string $view = 'filament.admin.pages.report';
+
+    protected static string $layout = 'filament.admin.layouts.shell';
+
+    /** Tanggal mana saja di minggu yang dilihat. Kosong berarti minggu ini. */
+    #[Url]
+    public string $minggu = '';
+
     public static function routes(Panel $panel): void
     {
         parent::routes($panel);
 
-        Route::get(static::getRoutePath().'/export', fn () => static::xlsxResponse())
+        Route::get(static::getRoutePath().'/export', fn (Request $request) => static::xlsxResponse(static::fromRequest($request)))
             ->name('laporan-keuangan.export');
 
-        Route::get(static::getRoutePath().'/pdf', fn () => view('filament.admin.pages.report-print', [
-            'payments' => static::paymentsForThisWeek(),
-            'revenue' => static::revenueForThisWeek(),
-            'start' => now()->startOfWeek(),
-            'end' => now()->endOfWeek(),
+        Route::get(static::getRoutePath().'/pdf', fn (Request $request) => view('filament.admin.pages.report-print', [
+            'report' => static::fromRequest($request),
         ]))->name('laporan-keuangan.pdf');
     }
-
-    protected static string $view = 'filament.admin.pages.report';
-
-    protected static string $layout = 'filament.admin.layouts.shell';
 
     public function getHeading(): string
     {
@@ -49,47 +49,43 @@ class Report extends Page
         return null;
     }
 
-    public static function paymentsForThisWeek(): Collection
+    public function shiftWeek(int $weeks): void
     {
-        return Payment::query()
-            ->with(['order.user', 'order.package'])
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('paid_at', [now()->startOfWeek(), now()->endOfWeek()])
-            ->latest('paid_at')
-            ->get();
+        $this->minggu = $this->report()->start->copy()->addWeeks($weeks)->toDateString();
     }
 
-    public static function revenueForThisWeek(): float
+    public function report(): WeeklyReport
     {
-        return (float) Payment::query()
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('paid_at', [now()->startOfWeek(), now()->endOfWeek()])
-            ->sum(DB::raw('amount - refunded_amount'));
+        return new WeeklyReport($this->minggu);
     }
 
-    public function payments(): Collection
+    private static function fromRequest(Request $request): WeeklyReport
     {
-        return static::paymentsForThisWeek();
+        return new WeeklyReport((string) $request->query('minggu', ''));
     }
 
-    public function revenue(): float
+    private static function xlsxResponse(WeeklyReport $report): void
     {
-        return static::revenueForThisWeek();
-    }
-
-    public static function xlsxResponse(): void
-    {
-        $rows = static::paymentsForThisWeek();
-        $revenue = static::revenueForThisWeek();
+        $rows = $report->payments();
+        $counts = $report->counts();
 
         $writer = new Writer();
-        $writer->openToBrowser('laporan-paiminstore-'.now()->format('Y-m-d').'.xlsx');
+        $writer->openToBrowser('laporan-paiminstore-'.$report->start->format('Y-m-d').'.xlsx');
         $writer->addRow(Row::fromValues(['Laporan Keuangan Mingguan Paiminstore']));
-        $writer->addRow(Row::fromValues(['Periode', now()->startOfWeek()->translatedFormat('d M Y').' - '.now()->endOfWeek()->translatedFormat('d M Y')]));
-        $writer->addRow(Row::fromValues(['Total Transaksi Lunas', $rows->count()]));
-        $writer->addRow(Row::fromValues(['Pendapatan Bersih', $revenue]));
+        $writer->addRow(Row::fromValues(['Periode', $report->start->translatedFormat('d M Y').' - '.$report->end->translatedFormat('d M Y')]));
+        $writer->addRow(Row::fromValues(['Pendapatan Bersih', $report->revenue()]));
+        $writer->addRow(Row::fromValues(['Transaksi Sukses', $counts['success']]));
+        $writer->addRow(Row::fromValues(['Transaksi Gagal', $counts['failed']]));
+        $writer->addRow(Row::fromValues(['Transaksi Refund', $counts['refunded']]));
         $writer->addRow(Row::fromValues([]));
-        $writer->addRow(Row::fromValues(['No. Order', 'Pengguna', 'Paket', 'Nominal', 'Dibayar']));
+        $writer->addRow(Row::fromValues(['Jenis Joki', 'Transaksi', 'Pendapatan Bersih']));
+
+        foreach ($report->breakdown() as $name => $item) {
+            $writer->addRow(Row::fromValues([$name, $item['count'], $item['revenue']]));
+        }
+
+        $writer->addRow(Row::fromValues([]));
+        $writer->addRow(Row::fromValues(['No. Order', 'Pengguna', 'Paket', 'Nominal', 'Refund', 'Dibayar']));
 
         foreach ($rows as $payment) {
             $writer->addRow(Row::fromValues([
@@ -97,6 +93,7 @@ class Report extends Page
                 $payment->order?->user?->name,
                 $payment->order?->display_name,
                 (float) $payment->amount,
+                (float) $payment->refunded_amount,
                 $payment->paid_at?->format('Y-m-d H:i'),
             ]));
         }

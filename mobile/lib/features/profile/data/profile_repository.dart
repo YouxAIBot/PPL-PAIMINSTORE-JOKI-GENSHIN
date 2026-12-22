@@ -7,17 +7,23 @@ class Profile {
   final String name;
   final String email;
   final bool emailVerified;
+  final String? avatarUrl;
+  final bool showOnLeaderboard;
 
   const Profile({
     required this.name,
     required this.email,
     required this.emailVerified,
+    this.avatarUrl,
+    this.showOnLeaderboard = true,
   });
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
         name: j['name'],
         email: j['email'],
         emailVerified: j['email_verified'] ?? false,
+        avatarUrl: j['avatar_url'],
+        showOnLeaderboard: j['show_on_leaderboard'] ?? true,
       );
 }
 
@@ -28,6 +34,8 @@ abstract class ProfileRepository {
     required String current,
     required String password,
   });
+  Future<void> updateAvatar(String path);
+  Future<void> setLeaderboardVisibility(bool show);
 }
 
 class FakeProfileRepository implements ProfileRepository {
@@ -51,6 +59,8 @@ class FakeProfileRepository implements ProfileRepository {
       name: name.trim(),
       email: email.trim(),
       emailVerified: changed ? false : _profile.emailVerified,
+      avatarUrl: _profile.avatarUrl,
+      showOnLeaderboard: _profile.showOnLeaderboard,
     );
     return _profile;
   }
@@ -62,6 +72,21 @@ class FakeProfileRepository implements ProfileRepository {
   }) async {
     await Future.delayed(const Duration(milliseconds: 400));
     if (current.length < 8) throw Exception('Password lama salah');
+  }
+
+  @override
+  Future<void> updateAvatar(String path) async {
+    throw Exception('Foto profil butuh koneksi ke server');
+  }
+
+  @override
+  Future<void> setLeaderboardVisibility(bool show) async {
+    _profile = Profile(
+      name: _profile.name,
+      email: _profile.email,
+      emailVerified: _profile.emailVerified,
+      showOnLeaderboard: show,
+    );
   }
 }
 
@@ -94,10 +119,22 @@ class ApiProfileRepository implements ProfileRepository {
           'password_confirmation': password,
         });
       });
+
+  @override
+  Future<void> updateAvatar(String path) => guard(() async {
+        await dio.post('/me/avatar',
+            data: FormData.fromMap(
+                {'avatar': await MultipartFile.fromFile(path)}));
+      });
+
+  @override
+  Future<void> setLeaderboardVisibility(bool show) => guard(() async {
+        await dio.put('/me/leaderboard', data: {'show': show});
+      });
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
-  const useFake = bool.fromEnvironment('USE_FAKE', defaultValue: true);
+  const useFake = bool.fromEnvironment('USE_FAKE');
   return useFake ? FakeProfileRepository() : ApiProfileRepository(ref.read(dioProvider));
 });
 

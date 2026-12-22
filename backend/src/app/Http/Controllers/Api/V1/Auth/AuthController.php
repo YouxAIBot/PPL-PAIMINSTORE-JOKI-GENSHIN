@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ResendVerificationRequest;
+use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\V1\UserResource;
 use App\Services\Auth\AuthService;
 use Illuminate\Http\JsonResponse;
@@ -30,11 +32,31 @@ class AuthController extends Controller
             $request->validated('device_name') ?? 'mobile',
         );
 
+        if ($result['token'] === null) {
+            return response()->json([
+                'code' => 'email_unverified',
+                'message' => 'Email belum diverifikasi. Masukkan kode yang dikirim ke email kamu.',
+            ], 403);
+        }
+
+        return $this->session($result);
+    }
+
+    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
+    {
+        return $this->session($this->auth->verifyEmail(
+            $request->validated('email'),
+            $request->validated('code'),
+            $request->validated('device_name') ?? 'mobile',
+        ));
+    }
+
+    public function resendVerification(ResendVerificationRequest $request): JsonResponse
+    {
+        $this->auth->resendVerification($request->validated('email'));
+
         return response()->json([
-            'data' => [
-                'token' => $result['token'],
-                'user' => (new UserResource($result['user']))->resolve(),
-            ],
+            'message' => 'Kalau email terdaftar dan belum diverifikasi, kode baru sudah dikirim',
         ]);
     }
 
@@ -47,5 +69,18 @@ class AuthController extends Controller
         }
 
         return response()->json(['message' => 'Berhasil keluar']);
+    }
+
+    /**
+     * @param  array{user: \App\Models\User, token: string|null}  $result
+     */
+    private function session(array $result): JsonResponse
+    {
+        return response()->json([
+            'data' => [
+                'token' => $result['token'],
+                'user' => (new UserResource($result['user']))->resolve(),
+            ],
+        ]);
     }
 }
