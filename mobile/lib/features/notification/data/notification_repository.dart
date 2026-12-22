@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/keep_fresh.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/polling.dart';
@@ -130,6 +131,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
 
 final notificationsProvider =
     FutureProvider.autoDispose<List<AppNotification>>((ref) {
+  keepFresh(ref);
   return ref.watch(notificationRepositoryProvider).list();
 });
 

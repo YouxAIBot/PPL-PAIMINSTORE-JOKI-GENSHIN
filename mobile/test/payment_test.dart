@@ -63,4 +63,18 @@ void main() {
     expect(after.status, 'queued');
     expect(after.queuePosition, 1);
   });
+
+  test('info manual membaca QRIS dan rekening kosong', () {
+    final qris = ManualInfo.fromJson({
+      'qris_url': 'http://10.0.2.2:8000/storage/qris/a.png',
+      'bank_name': '',
+      'account_number': '',
+      'account_name': '',
+    });
+    expect(qris.qrisUrl, endsWith('a.png'));
+    expect(qris.hasBank, isFalse);
+    expect(qris.ready, isTrue);
+    const kosong = ManualInfo(bankName: '', accountNumber: '', accountName: '');
+    expect(kosong.ready, isFalse);
+  });
 }

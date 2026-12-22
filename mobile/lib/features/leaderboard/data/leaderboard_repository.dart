@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/keep_fresh.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 
@@ -105,5 +106,6 @@ final leaderboardRepositoryProvider = Provider<LeaderboardRepository>((ref) {
 
 final leaderboardProvider = FutureProvider.autoDispose
     .family<Leaderboard, LeaderboardPeriod>((ref, period) {
+  keepFresh(ref);
   return ref.watch(leaderboardRepositoryProvider).fetch(period);
 });

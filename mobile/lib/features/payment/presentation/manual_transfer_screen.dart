@@ -79,9 +79,10 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
   Widget build(BuildContext context) {
     final order = ref.watch(orderDetailProvider(widget.orderNo));
     final info = ref.watch(manualInfoProvider);
+    final ready = info.asData?.value.ready ?? false;
     return Scaffold(
       appBar: PageHeader(
-        title: 'Transfer Manual',
+        title: 'QRIS / Transfer Bank',
         subtitle: 'Order #${widget.orderNo}',
       ),
       body: AsyncView(
@@ -96,7 +97,7 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
             const SizedBox(height: 4),
             Text(o.packageName),
             const SizedBox(height: 16),
-            const Text('Transfer tepat sejumlah'),
+            const Text('Bayar tepat sejumlah'),
             Row(
               children: [
                 Expanded(
@@ -131,17 +132,30 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
                 child: const Text('Gagal memuat rekening. Coba lagi'),
               ),
               data: (i) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _copyRow('Bank', i.bankName),
-                  _copyRow('Nomor rekening', i.accountNumber),
-                  _copyRow('Atas nama', i.accountName),
+                  if (!i.ready)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'Tujuan pembayaran belum diatur. Hubungi admin lewat '
+                        'chat sebelum membayar.',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ),
+                  if (i.qrisUrl != null) _QrisCard(url: i.qrisUrl!),
+                  if (i.hasBank) ...[
+                    _copyRow('Bank', i.bankName),
+                    _copyRow('Nomor rekening', i.accountNumber),
+                    _copyRow('Atas nama', i.accountName),
+                  ],
                 ],
               ),
             ),
             const Divider(),
             const SizedBox(height: 8),
             const Text(
-              'Setelah transfer, unggah foto bukti transfer. '
+              'Setelah membayar, unggah foto bukti pembayaran. '
               'Admin memverifikasi paling lambat 1x24 jam.',
               style: TextStyle(color: AppColors.textMuted),
             ),
@@ -160,16 +174,65 @@ class _ManualTransferScreenState extends ConsumerState<ManualTransferScreen> {
               onPressed: _sending ? null : _pick,
               icon: const Icon(Icons.image_outlined),
               label: Text(_proofPath == null
-                  ? 'Pilih foto bukti transfer'
+                  ? 'Pilih foto bukti pembayaran'
                   : 'Ganti foto'),
             ),
           ],
         ),
           action: FilledButton(
-            onPressed: (_proofPath == null || _sending) ? null : _upload,
-            child: LoadingLabel(loading: _sending, text: 'Kirim Bukti Transfer'),
+            onPressed: (_proofPath == null || _sending || !ready) ? null : _upload,
+            child: LoadingLabel(loading: _sending, text: 'Kirim Bukti Pembayaran'),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _QrisCard extends StatelessWidget {
+  final String url;
+  const _QrisCard({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                loadingBuilder: (_, child, progress) => progress == null
+                    ? child
+                    : const SizedBox(
+                        height: 240,
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                errorBuilder: (_, _, _) => const SizedBox(
+                  height: 120,
+                  child: Center(child: Text('QRIS gagal dimuat')),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Scan dari HP lain, atau screenshot layar ini lalu pilih gambarnya '
+            'di menu QRIS aplikasi bank atau e-wallet kamu. '
+            'Isi nominal sesuai jumlah di atas.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+        ],
       ),
     );
   }

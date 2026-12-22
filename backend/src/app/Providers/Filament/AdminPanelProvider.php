@@ -89,6 +89,7 @@ class AdminPanelProvider extends PanelProvider
                 \App\Filament\Admin\Pages\Dashboard::class,
                 \App\Filament\Admin\Pages\Report::class,
                 \App\Filament\Admin\Pages\Leaderboard::class,
+                \App\Filament\Admin\Pages\PaymentSettings::class,
             ])
             ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\\Filament\\Admin\\Clusters')
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')

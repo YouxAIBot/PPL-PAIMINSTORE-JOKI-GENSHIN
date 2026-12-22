@@ -9,6 +9,51 @@ services:
       - XDEBUG=${XDEBUG:-false}
     volumes:
       - ./src:/var/www/html
+      # vendor (belasan ribu file) disimpan di dalam Docker karena membacanya dari folder Windows sangat lambat
+      - vendor:/var/www/html/vendor
+      - ./src/vendor:/vendor-laptop:ro
+      - ./php/performance.ini:/usr/local/etc/php/conf.d/zz-performance.ini:ro
+      - ./php/www.conf:/usr/local/etc/php-fpm.d/www.conf:ro
+    # Mengisi vendor saat pertama kali, lalu hanya kalau composer.lock berubah
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cd /var/www/html
+        export COMPOSER_ALLOW_SUPERUSER=1
+        lock=$$(md5sum composer.lock | cut -d' ' -f1)
+        if [ ! -f vendor/.siap ] && [ -f /vendor-laptop/autoload.php ]; then
+          echo "Menyalin vendor ke dalam Docker, sekali saja, bisa beberapa menit..."
+          cp -a /vendor-laptop/. vendor/ && echo "$$lock" > vendor/.siap
+        fi
+        if [ "$$(cat vendor/.siap 2>/dev/null)" != "$$lock" ]; then
+          echo "Memasang paket sesuai composer.lock..."
+          rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+          composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts \
+            && echo "$$lock" > vendor/.siap || echo "composer install gagal, cek koneksi internet"
+        fi
+        exec docker-entrypoint.sh "$$@"
+      - paimin
+    # Mengaktifkan OPcache serta cache ikon dan halaman panel sebelum server jalan, tanpa build ulang image
+    command:
+      - sh
+      - -c
+      - |
+        docker-php-ext-enable opcache || docker-php-ext-install opcache || true
+        [ -f bootstrap/cache/blade-icons.php ] || php artisan icons:cache || true
+        rm -rf /tmp/paimin-filament
+        FILAMENT_CACHE_PATH=/tmp/paimin-filament php artisan filament:cache-components || true
+        # Pemanasan: server dibuka lebih dulu di sini supaya pengguna pertama tidak menunggu
+        (
+          for i in $$(seq 1 30); do
+            curl -sf -o /dev/null http://nginx:8000/up && break
+            sleep 2
+          done
+          curl -s -o /dev/null -H 'Accept: application/json' http://nginx:8000/api/v1/categories
+          curl -sk -o /dev/null -H 'Host: beckend.test' https://nginx/admin/login
+          echo "Server siap dipakai"
+        ) &
+        exec php-fpm
     depends_on:
       db:
         condition: service_healthy
@@ -78,3 +123,4 @@ services:
 
 volumes:
   pgdata:
+  vendor:

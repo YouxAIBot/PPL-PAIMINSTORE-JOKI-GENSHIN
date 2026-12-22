@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Filament\Admin\Resources\OrderResource\Pages;
 use App\Models\JokiPackage;
+use App\Models\Message;
 use App\Models\Order;
 use App\Services\Audit\ActivityLogger;
 use App\Services\Order\ExploreApproval;
@@ -200,49 +201,7 @@ class OrderResource extends Resource
                         ->when($data['sampai'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))),
             ])
             ->actions([
-                Tables\Actions\Action::make('setujuiExplore')
-                    ->label('Setujui')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (Order $record): bool => $record->awaitingAdmin())
-                    ->modalHeading(fn (Order $record): string => 'Setujui ' . $record->order_no)
-                    ->modalDescription('Pengguna akan menerima tombol Bayar Sekarang di chat.')
-                    ->fillForm(fn (Order $record): array => ['total' => (int) $record->total_amount])
-                    ->form([
-                        Forms\Components\Placeholder::make('rincian')
-                            ->label('Rincian')
-                            ->content(fn (Order $record): string => $record->exploreItems
-                                ->map(fn ($item): string => $item->area_name . ($item->progress === null ? '' : ' ' . $item->progress . '% → 100%') . ' (Rp ' . number_format((int) $item->price, 0, ',', '.') . ')')
-                                ->implode(', ')),
-                        Forms\Components\TextInput::make('total')
-                            ->label('Total yang ditagih')
-                            ->numeric()
-                            ->prefix('Rp')
-                            ->minValue(1000)
-                            ->required(),
-                        Forms\Components\Textarea::make('note')
-                            ->label('Catatan untuk pengguna')
-                            ->rows(2),
-                    ])
-                    ->action(function (Order $record, array $data): void {
-                        app(ExploreApproval::class)->approve($record, (int) $data['total'], (int) Auth::id(), $data['note'] ?? null);
-                        Notification::make()->title('Pesanan disetujui')->success()->send();
-                    }),
-                Tables\Actions\Action::make('tolakExplore')
-                    ->label('Tolak')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->visible(fn (Order $record): bool => $record->awaitingAdmin())
-                    ->form([
-                        Forms\Components\Textarea::make('reason')
-                            ->label('Alasan')
-                            ->required()
-                            ->rows(2),
-                    ])
-                    ->action(function (Order $record, array $data): void {
-                        app(ExploreApproval::class)->reject($record, (string) $data['reason'], (int) Auth::id());
-                        Notification::make()->title('Pesanan ditolak')->danger()->send();
-                    }),
+                ...static::exploreActions(),
                 Tables\Actions\Action::make('lihatKredensial')
                     ->label('Lihat kredensial')
                     ->icon('heroicon-o-eye')
@@ -272,6 +231,62 @@ class OrderResource extends Resource
                 Tables\Actions\EditAction::make(),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Tombol setujui dan tolak pesanan Explore Map. Dipakai di daftar order dan di riwayat chat.
+     *
+     * @return array<int, Tables\Actions\Action>
+     */
+    public static function exploreActions(): array
+    {
+        $order = fn (Order|Message $record): ?Order => $record instanceof Message ? $record->order : $record;
+
+        return [
+            Tables\Actions\Action::make('setujuiExplore')
+                ->label('Setujui')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->visible(fn (Order|Message $record): bool => (bool) $order($record)?->awaitingAdmin())
+                ->modalHeading(fn (Order|Message $record): string => 'Setujui ' . $order($record)?->order_no)
+                ->modalDescription('Pengguna akan menerima tombol Bayar Sekarang di chat.')
+                ->fillForm(fn (Order|Message $record): array => ['total' => (int) $order($record)?->total_amount])
+                ->form([
+                    Forms\Components\Placeholder::make('rincian')
+                        ->label('Rincian')
+                        ->content(fn (Order|Message $record): string => $order($record)->exploreItems
+                            ->map(fn ($item): string => $item->area_name . ($item->progress === null ? '' : ' ' . $item->progress . '% → 100%') . ' (Rp ' . number_format((int) $item->price, 0, ',', '.') . ')')
+                            ->implode(', ')),
+                    Forms\Components\TextInput::make('total')
+                        ->label('Total yang ditagih')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->minValue(1000)
+                        ->required(),
+                    Forms\Components\Textarea::make('note')
+                        ->label('Catatan untuk pengguna')
+                        ->rows(2),
+                ])
+                ->action(function (Order|Message $record, array $data) use ($order): void {
+                    app(ExploreApproval::class)->approve($order($record), (int) $data['total'], (int) Auth::id(), $data['note'] ?? null);
+                    Notification::make()->title('Pesanan disetujui')->success()->send();
+                }),
+            Tables\Actions\Action::make('tolakExplore')
+                ->label('Tolak')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->visible(fn (Order|Message $record): bool => (bool) $order($record)?->awaitingAdmin())
+                ->form([
+                    Forms\Components\Textarea::make('reason')
+                        ->label('Alasan')
+                        ->required()
+                        ->rows(2),
+                ])
+                ->action(function (Order|Message $record, array $data) use ($order): void {
+                    app(ExploreApproval::class)->reject($order($record), (string) $data['reason'], (int) Auth::id());
+                    Notification::make()->title('Pesanan ditolak')->danger()->send();
+                }),
+        ];
     }
 
     /**

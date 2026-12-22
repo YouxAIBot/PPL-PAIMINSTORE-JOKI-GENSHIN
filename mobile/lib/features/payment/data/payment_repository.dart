@@ -17,17 +17,24 @@ class ManualInfo {
   final String bankName;
   final String accountNumber;
   final String accountName;
+  final String? qrisUrl;
 
   const ManualInfo({
     required this.bankName,
     required this.accountNumber,
     required this.accountName,
+    this.qrisUrl,
   });
+
+  bool get hasBank => accountNumber.isNotEmpty;
+
+  bool get ready => hasBank || qrisUrl != null;
 
   factory ManualInfo.fromJson(Map<String, dynamic> j) => ManualInfo(
         bankName: j['bank_name'],
         accountNumber: j['account_number'],
         accountName: j['account_name'],
+        qrisUrl: j['qris_url'],
       );
 }
 

@@ -13,12 +13,17 @@ class SafeMailChannel extends MailChannel
 {
     public function send($notifiable, Notification $notification)
     {
-        try {
-            return parent::send($notifiable, $notification);
-        } catch (Throwable $e) {
-            report($e);
+        $send = function () use ($notifiable, $notification): void {
+            try {
+                parent::send($notifiable, $notification);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        };
 
-            return null;
-        }
+        // Dari web, email dikirim setelah halaman atau API menjawab supaya admin dan aplikasi tidak menunggu Gmail.
+        app()->runningInConsole() ? $send() : defer($send, always: true);
+
+        return null;
     }
 }

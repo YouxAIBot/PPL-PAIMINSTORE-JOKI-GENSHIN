@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:paiminstore_mobile/core/storage/token_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paiminstore_mobile/features/auth/data/auth_repository.dart';
 import 'package:paiminstore_mobile/features/catalog/data/catalog_repository.dart';
@@ -36,7 +37,10 @@ Dio _dio(_Adapter a) =>
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    TokenStorage.resetCache();
+  });
 
   group('lupa password', () {
     test('tiruan menolak kode salah', () async {

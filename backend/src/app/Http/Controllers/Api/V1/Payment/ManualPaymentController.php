@@ -9,21 +9,27 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Payment\StoreManualPaymentRequest;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentSetting;
+use App\Services\Storage\PublicUrl;
 use App\Services\Storage\R2Storage;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ManualPaymentController extends Controller
 {
-    public function info(): JsonResponse
+    public function info(Request $request): JsonResponse
     {
+        $setting = PaymentSetting::current();
+
         return response()->json([
             'data' => [
-                'bank_name' => (string) config('services.manual_transfer.bank_name', ''),
-                'account_number' => (string) config('services.manual_transfer.account_number', ''),
-                'account_name' => (string) config('services.manual_transfer.account_name', ''),
+                'qris_url' => PublicUrl::for($setting->qrisUrl(), $request),
+                'bank_name' => (string) $setting->bank_name,
+                'account_number' => (string) $setting->account_number,
+                'account_name' => (string) $setting->account_name,
             ],
         ]);
     }

@@ -21,7 +21,8 @@ class EditOrder extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->modalDescription('Data akun game dan rincian pesanan ikut terhapus dan tidak bisa dikembalikan. Isi chat tetap ada.'),
         ];
     }
 

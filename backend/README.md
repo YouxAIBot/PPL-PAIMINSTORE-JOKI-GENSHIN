@@ -114,6 +114,22 @@ MAIL_FROM_NAME=Paiminstore
 
 `MAIL_PASSWORD` adalah App Password dari https://myaccount.google.com/apppasswords, bukan password Gmail. Verifikasi 2 Langkah harus aktif. Dengan `MAIL_MAILER=log`, kode hanya ditulis ke `src/storage/logs/laravel.log`.
 
+## Kalau perubahan PHP belum terlihat
+
+OPcache membaca ulang file PHP tiap 60 detik supaya server tidak lambat di Windows. Supaya perubahan langsung terbaca:
+
+```powershell
+docker compose restart php nginx
+```
+
+Halaman atau menu panel yang baru dibuat baru muncul setelah perintah di atas.
+
+## Kenapa vendor ada di dalam Docker
+
+Membaca belasan ribu file `src/vendor` dari folder Windows membuat server lambat, jadi container memakai salinannya di volume Docker `vendor`. Salinan dibuat otomatis saat pertama kali start (bisa beberapa menit) dan diperbarui otomatis kalau `composer.lock` berubah. `docker compose exec php composer ...` tetap dipakai seperti biasa. Folder `src/vendor` di laptop hanya dipakai editor kode.
+
+Perubahan di `docker-compose.yml` hanya terbaca lewat `docker compose up -d`, bukan `restart`.
+
 ## Cadangan database
 
 Container `backup` menyimpan cadangan ke `backend/backups/` saat dinyalakan dan tiap 24 jam. Cadangan lebih dari 14 hari dihapus. Folder ini tidak ikut ke git karena berisi data pelanggan.

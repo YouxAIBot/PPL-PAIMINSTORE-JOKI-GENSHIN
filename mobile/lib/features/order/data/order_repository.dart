@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/keep_fresh.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../chat/data/chat_repository.dart';
 import '../../explore/data/explore_models.dart';
@@ -431,6 +432,7 @@ final orderDetailProvider =
 });
 
 final ordersProvider = FutureProvider.autoDispose<List<Order>>((ref) {
+  keepFresh(ref);
   return ref.watch(orderRepositoryProvider).list();
 });
 

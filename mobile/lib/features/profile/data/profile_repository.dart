@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/dio_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/keep_fresh.dart';
 
 class Profile {
   final String name;
@@ -139,5 +140,6 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 });
 
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
+  keepFresh(ref);
   return ref.watch(profileRepositoryProvider).me();
 });

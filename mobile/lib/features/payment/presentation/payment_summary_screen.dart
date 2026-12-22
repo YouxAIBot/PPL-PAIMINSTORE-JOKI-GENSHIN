@@ -255,8 +255,8 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
                 ),
                 _option('gateway', 'Pembayaran Otomatis (Midtrans)',
                     'QRIS, Virtual Account, GoPay, DANA'),
-                _option('manual', 'Transfer Bank Manual',
-                    'Transfer bank + unggah bukti transfer'),
+                _option('manual', 'QRIS Toko / Transfer Bank',
+                    'Bayar, lalu unggah bukti untuk dicek admin'),
               ],
             ],
           ),
@@ -274,7 +274,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
                     loading: _busy,
                     text: _method == 'gateway'
                         ? 'Bayar Sekarang'
-                        : 'Lanjut Transfer Manual',
+                        : 'Lanjut Bayar Manual',
                   ),
                 ),
         ),

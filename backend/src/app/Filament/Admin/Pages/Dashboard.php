@@ -83,8 +83,14 @@ class Dashboard extends BaseDashboard
                 $query->whereIn('status', [OrderStatus::Queued, OrderStatus::InProgress])
                     ->orWhereHas('payments', fn ($payments) => $payments
                         ->where('status', PaymentStatus::Pending)
-                        ->where('method', PaymentMethod::Manual));
+                        ->where('method', PaymentMethod::Manual))
+                    ->orWhere(fn ($waiting) => $waiting
+                        ->where('status', OrderStatus::PendingPayment)
+                        ->where('requires_approval', true)
+                        ->whereNull('approved_at'));
             })
+            // Pesanan yang menunggu persetujuan selalu paling atas
+            ->orderByRaw('case when requires_approval and approved_at is null and status = ? then 0 else 1 end', [OrderStatus::PendingPayment->value])
             ->orderByDesc('queue_priority')
             ->latest()
             ->limit(6)

@@ -1,22 +1,27 @@
 @php
     use App\Filament\Admin\Pages\Dashboard;
     use App\Filament\Admin\Pages\Leaderboard;
+    use App\Filament\Admin\Pages\PaymentSettings;
     use App\Filament\Admin\Pages\Report;
     use App\Filament\Admin\Resources\ActivityLogResource;
     use App\Filament\Admin\Resources\ConversationResource;
     use App\Filament\Admin\Resources\ExploreRegionResource;
     use App\Filament\Admin\Resources\JokiPackageResource;
+    use App\Filament\Admin\Resources\OrderResource;
     use App\Filament\Admin\Resources\PaymentResource;
     use App\Filament\Admin\Resources\ReviewResource;
     use App\Filament\Admin\Resources\UserResource;
 
     $current = url()->current();
     $is = fn (string $url): bool => $current === $url || str_starts_with($current, $url.'/');
+    $waiting = \App\Models\Order::where('status', \App\Enums\OrderStatus::PendingPayment)->where('requires_approval', true)->whereNull('approved_at')->count();
     $nav = [
         ['label' => 'Order & Prioritas Antrian', 'url' => Dashboard::getUrl(), 'active' => $current === Dashboard::getUrl()],
+        ['label' => 'Semua Order'.($waiting ? " ({$waiting} menunggu)" : ''), 'url' => OrderResource::getUrl(), 'active' => $is(OrderResource::getUrl())],
         ['label' => 'Katalog & Paket Joki', 'url' => JokiPackageResource::getUrl(), 'active' => $is(JokiPackageResource::getUrl())],
         ['label' => 'Wilayah Explore', 'url' => ExploreRegionResource::getUrl(), 'active' => $is(ExploreRegionResource::getUrl())],
         ['label' => 'Verifikasi Transfer & Refund', 'url' => PaymentResource::getUrl(), 'active' => $is(PaymentResource::getUrl())],
+        ['label' => 'QRIS & Rekening', 'url' => PaymentSettings::getUrl(), 'active' => $is(PaymentSettings::getUrl())],
         ['label' => 'Inbox Chat Pelanggan', 'url' => ConversationResource::getUrl(), 'active' => $is(ConversationResource::getUrl())],
         ['label' => 'Review Pelanggan', 'url' => ReviewResource::getUrl(), 'active' => $is(ReviewResource::getUrl())],
         ['label' => 'Laporan Keuangan Mingguan', 'url' => Report::getUrl(), 'active' => $is(Report::getUrl())],

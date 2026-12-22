@@ -69,7 +69,10 @@
                             <span class="paimin-sub">{{ $server ? '('.$server.')' : '-' }}</span>
                         </td>
                         <td data-label="Booster / Pembayaran">
-                            @if ($pendingManual)
+                            @if ($order->awaitingAdmin())
+                                <span>Explore Map</span>
+                                <span class="paimin-sub">Menunggu persetujuan</span>
+                            @elseif ($pendingManual)
                                 <span>Transfer Manual</span>
                                 <span class="paimin-sub">Bukti transfer menunggu dicek</span>
                             @elseif ($payment && $payment->method === PaymentMethod::Gateway && ! $order->booster)
@@ -84,7 +87,9 @@
                             @endif
                         </td>
                         <td data-label="Status">
-                            @if ($pendingManual)
+                            @if ($order->awaitingAdmin())
+                                <a class="paimin-link" href="{{ OrderResource::getUrl('index') }}">Setujui Pesanan</a>
+                            @elseif ($pendingManual)
                                 <a class="paimin-link" href="{{ PaymentResource::getUrl('index') }}">Verifikasi Bukti</a>
                             @elseif ($order->status === \App\Enums\OrderStatus::InProgress)
                                 <span class="paimin-badge progress">Dikerjakan</span>

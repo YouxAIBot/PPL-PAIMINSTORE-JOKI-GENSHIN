@@ -101,7 +101,7 @@ Kapan membuat notifikasi: pembayaran lunas, bukti transfer disetujui atau ditola
 
 | Metode | Path | Isi | Jawaban |
 | --- | --- | --- | --- |
-| GET | `/payments/manual-info` | - | `{"data": {"bank_name": "BCA", "account_number": "1234567890", "account_name": "Paiminstore"}}`. Ambil dari `.env` atau pengaturan, jangan tulis tetap di kode |
+| GET | `/payments/manual-info` | - | `{"data": {"qris_url": "http://.../storage/qris/x.png" atau null, "bank_name": "BCA", "account_number": "1234567890", "account_name": "Paiminstore"}}`. Diatur admin di menu QRIS & Rekening. Rekening berisi teks kosong kalau hanya memakai QRIS |
 | POST | `/orders/{no}/payments/manual` | multipart: `proof` (gambar, wajib) | 201 `{"data": {"status": "pending"}}` |
 
 Aturan `POST /orders/{no}/payments/manual`:

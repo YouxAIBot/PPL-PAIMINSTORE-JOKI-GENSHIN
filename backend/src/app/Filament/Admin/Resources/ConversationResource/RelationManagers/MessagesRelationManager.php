@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\ConversationResource\RelationManagers;
 
 use App\Events\ChatMessageSent;
+use App\Filament\Admin\Resources\OrderResource;
 use App\Models\Message;
 use App\Notifications\ChatMessageNotification;
 use Filament\Forms;
@@ -107,6 +108,8 @@ class MessagesRelationManager extends RelationManager
                         ));
                     }),
             ])
+            ->actions(OrderResource::exploreActions())
+            ->actionsColumnLabel('Pesanan')
             ->defaultSort('created_at', 'asc')
             ->poll('2s');
     }
